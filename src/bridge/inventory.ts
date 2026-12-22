@@ -1,10 +1,12 @@
+import { blocksCrewRoute } from "./routine";
+import { cabinDoorZ, canPlaceResidential } from "./residential";
 import { inCabin, inOffice, lift, office, podium, type Solid } from "./locations";
 import { rooms, roomList, type ItemKind, type Prop, type Room } from "./room";
 
 const storage = "meridian.inventory";
 type Point = { x: number; z: number };
 export type ObjectInfo = Prop & { used?: boolean };
-type Entry = { prop: ObjectInfo; room: Room | "carried" | "consumed" };
+type Entry = { prop: ObjectInfo; room: Room | "carried" | "consumed" | "stored"; container?: string };
 export type Inventory = Record<string, Entry>;
 export type Action = "take" | "drop" | "use" | "sit";
 export const reach = 2.3;
@@ -15,25 +17,58 @@ export const useLabels: Record<ItemKind, string> = {
 
 // Only items whose state has changed need a save entry. Unvisited rooms
 // never need to be built to populate the inventory.
-export function loadInventory(): Inventory {
+export function decodeInventory(raw: string): Inventory {
   const items: Inventory = {};
   try {
-    const parsed = JSON.parse(localStorage.getItem(storage) ?? "{}");
-    for (const { room, prop } of Object.values(parsed) as Entry[]) {
-      if (room !== "carried" && room !== "consumed" && !roomList.includes(room)) continue;
+    const parsed = JSON.parse(raw);
+    const legacy = parsed.version === undefined;
+    const entries = legacy ? parsed : parsed.items;
+    for (const entry of Object.values(entries) as Entry[]) {
+      if (!entry) continue;
+      const { room, prop, container } = entry;
+      if (room === "stored" ? typeof container !== "string" :
+        room !== "carried" && room !== "consumed" && !roomList.includes(room)) continue;
       if (!prop?.item || !Object.hasOwn(useLabels, prop.item) || typeof prop.id !== "string" ||
         !/^[a-z0-9-]+$/i.test(prop.id) || typeof prop.name !== "string" || typeof prop.description !== "string" ||
         ![prop.x, prop.y, prop.z, prop.angle ?? 0].every(Number.isFinite) ||
         ![prop.width, prop.height, prop.depth].every(v => Number.isFinite(v) && v > 0 && v < 4)) continue;
-      items[prop.id] = { room, prop };
+      if (legacy) {
+        // Older saves embedded the original placement in some descriptions.
+        if (prop.item === "tree") prop.description = "A dwarf orange tree. Its fibrous roots draw water from a reservoir beneath the soil.";
+        if (prop.id === "lounge-bar-mug" && !prop.used) prop.description = "A heavy glazed mug with a fine ceramic lip.";
+        if (room === "quarters") prop.z -= 12;
+        // The old café extends beyond the new hull. Recover loose items
+        // rather than stranding a player's belongings inside a new wall.
+        if (room === "lounge") entry.room = "carried";
+      }
+      items[prop.id] = entry;
     }
   } catch { /* Storage may be unavailable. Keep the session playable. */ }
   return items;
 }
 
+export function loadInventory(): Inventory {
+  try { return decodeInventory(localStorage.getItem(storage) ?? "{}"); }
+  catch { return {}; }
+}
+
 export function saveInventory(items: Inventory) {
-  try { localStorage.setItem(storage, JSON.stringify(items)); }
+  try { localStorage.setItem(storage, JSON.stringify({ version: 2, items })); }
   catch { /* Inventory remains in memory. */ }
+}
+
+// Only items already carried or inside this exact container can move.
+export function transferItem(items: Inventory, id: string, container: string) {
+  const entry = items[id];
+  if (entry?.room === "carried") {
+    items[id] = { prop: entry.prop, room: "stored", container };
+    return true;
+  }
+  if (entry?.room === "stored" && entry.container === container) {
+    items[id] = { prop: entry.prop, room: "carried" };
+    return true;
+  }
+  return false;
 }
 
 export function placed(items: Inventory, deck: Room, defaults: Prop[]): ObjectInfo[] {
@@ -48,8 +83,13 @@ export function distanceTo(p: Point, o: Solid) {
     Math.max(0, Math.abs(s * dx + c * dz) - o.depth / 2));
 }
 
-export function withinReach(p: Point, o: Prop) {
-  return !inCabin(p) && inOffice(p) === inOffice(o) && distanceTo(p, o) <= reach;
+export function sameArea(deck: Room, p: Point, o: Point) {
+  if (deck === "quarters") return (p.z < cabinDoorZ) === (o.z < cabinDoorZ);
+  return deck !== "bridge" || inOffice(p) === inOffice(o);
+}
+
+export function withinReach(p: Point, o: Prop, deck: Room = "bridge") {
+  return !inCabin(p) && sameArea(deck, p, o) && distanceTo(p, o) <= reach;
 }
 
 // Try the floor in front of the player first. Keep every doorway, seat,
@@ -63,6 +103,8 @@ export function findDrop(deck: Room, p: Point, yaw: number, item: Prop, occupied
     for (const offset of [0, -0.4, 0.4, -0.86, 0.86, -1.32, 1.32, -1.9, 1.9, Math.PI]) {
       const x = p.x - Math.sin(yaw + offset) * d;
       const z = p.z - Math.cos(yaw + offset) * d;
+      if (!sameArea(deck, p, { x, z })) continue;
+      if (deck === "quarters" && !canPlaceResidential(x, z, radius)) continue;
       if (inOffice(p)) {
         if (x < office.x + radius + 0.52 || x > office.x + office.length - radius - 0.46 ||
           Math.abs(z - office.z) > office.halfWidth - radius - 0.46) continue;
@@ -74,6 +116,7 @@ export function findDrop(deck: Room, p: Point, yaw: number, item: Prop, occupied
         if (big && (Math.abs(x) < radius + 0.52 ||
           deck === "bridge" && Math.hypot(x + 1.62, z - bounds.start) < radius + 0.4)) continue;
       }
+      if (big && blocksCrewRoute(deck, x, z, radius)) continue;
       if (occupied.some(o => distanceTo({ x, z }, o) < radius)) continue;
       return { ...item, x, y: item.height / 2, z, angle: yaw + offset };
     }
@@ -109,7 +152,7 @@ export function useItem(items: Inventory, prop: ObjectInfo, deck: Room) {
         bridge: "Glass vibration matches the steady hum of the attitude thrusters.",
         workroom: "The strongest field is at the shielded receiver coils.",
         quarters: "A faint trickle of heat comes from the bedside lamp.",
-        lounge: "The air sampler picks up citrus oils and toasted grain near the galley.",
+        lounge: "The air sampler picks up citrus oils and toasted grain near the replicator.",
       })[deck];
     case "book":
       return "Field Atlas  /  Caelus. The rings are countless separate pieces of ice. From the inner moons they look like a bright road that never gets closer.";

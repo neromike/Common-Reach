@@ -20,7 +20,7 @@ test("walk, look and operate the nearest bridge console", async ({ page }) => {
   await expect(page.getByRole("main")).toBeHidden();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("e");
-  await expect(page.getByRole("dialog", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Inventory" })).toBeVisible();
   await button("Close inventory").click();
   const start = await port.getAttribute("style");
   await page.keyboard.press("ArrowRight");
@@ -106,13 +106,15 @@ test.describe("phone bridge", () => {
     const { button } = controls(page);
     await page.goto("./");
     await expect(page.locator(".marker.target-port .waypoint")).toBeVisible({ timeout: 15000 });
-    await button("Face lift").tap();
+    await button("Deck directory").tap();
+    await button("Turbolift").tap();
     await expect(button("Call lift")).toBeHidden();
     await walkTo(page, button("Choose deck"), true);
     await button("Choose deck").tap();
-    await button("Your quarters").tap();
+    await button("Crew quarters").tap();
     await expect(button("Step out")).toBeInViewport({ timeout: 15000 });
     await button("Step out").tap();
+    await walkTo(page, page.getByRole("heading", { name: "Your cabin" }), true);
     await button("Deck directory").tap();
     const directory = page.getByRole("dialog", { name: "Deck directory" });
     await expect(directory.getByRole("button", { name: "Observation lounge" })).toBeDisabled();
@@ -121,7 +123,7 @@ test.describe("phone bridge", () => {
     await walkTo(page, button("Messages"), true);
     await button("Messages").tap();
     await expect(page.getByRole("main")).toContainText("12 m apart");
-    await button("Back to your quarters").tap();
+    await button("Back to crew quarters").tap();
     await expect(button("Messages")).toBeInViewport();
   });
 

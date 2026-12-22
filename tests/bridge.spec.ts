@@ -64,7 +64,8 @@ test("furniture and walls block large movement steps on each deck", () => {
     walk(p, 0, -4, 0, area);
     expect(p.z).toBeGreaterThan(2.5);
     walk(p, -2, 0, 0, area);
-    walk(p, 0, -20, 0, area);
+    // The forward hull on Deck 03 is beyond the player’s cabin door.
+    walk(p, 0, -20, 0, area, 1);
     expect(p.z).toBe(area.forward);
     walk(p, -40, 0, 0, area);
     expect(p.x).toBe(-area.width);
@@ -82,7 +83,7 @@ async function approach(page: Page, landmark: string, prompt = landmark) {
 }
 
 async function ride(page: Page, destination: string) {
-  await button(page, "Face lift").click();
+  await page.keyboard.press("l");
   await walkTo(page, button(page, "Choose deck"));
   await page.keyboard.press("e");
   const panel = page.getByRole("dialog", { name: "Lift" });
@@ -165,6 +166,8 @@ test("walk to the captain’s desk, consult the library and return to the bridge
 test("the deck map and station shortcuts cannot move the player or operate distant boards", async ({ page }) => {
   await start(page);
   await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expect(button(page, "Face lift")).toHaveCount(0);
+  await expect(button(page, "Recenter view")).toHaveCount(0);
   for (const key of ["1", "2", "3", "4", "5", "6", "f"]) await page.keyboard.press(key);
   await page.mouse.click(136, 356);
   await page.mouse.click(1118, 356);
@@ -208,18 +211,23 @@ test("use the turbolift, operate the receiver and carry the scanner back", async
 
 test("settings survive a reload in quarters without moving to a different deck", async ({ page }) => {
   await start(page);
-  await ride(page, "Your quarters");
+  await ride(page, "Crew quarters");
+  await expect(button(page, "Messages")).toBeHidden();
+  await walkTo(page, page.getByRole("heading", { name: "Your cabin" }));
   await approach(page, "Evening lighting");
   await button(page, "Evening lighting").click();
   await expect(button(page, "Day lighting")).toBeVisible();
   await page.reload();
+  await expect(button(page, "Inventory")).toBeEnabled({ timeout: 15000 });
+  await face(page, "Your cabin");
+  await walkTo(page, page.getByRole("heading", { name: "Your cabin" }));
   await expect(page.locator(".target-lights .waypoint")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".target-lights .waypoint")).toContainText("Day lighting");
   await approach(page, "Messages");
   await button(page, "Messages").click();
   await expect(page.getByRole("main")).toContainText("Suggested next step");
   await page.keyboard.press("1");
-  await expect(page.getByRole("banner")).toContainText("Your quarters");
+  await expect(page.getByRole("banner")).toContainText("Crew quarters");
   await page.keyboard.press("Escape");
   await approach(page, "Personal records");
   await button(page, "Personal records").click();
@@ -233,16 +241,24 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await walkTo(page, button(page, "Examine Orange tree"));
   await page.keyboard.press("i");
   await button(page, "Water level meter").click();
-  await expect(page.getByRole("dialog")).toContainText("two-thirds full");
+  await expect(page.locator(".inventory")).toContainText("two-thirds full");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.down("s");
+  try {
+    await expect(page.locator(".inventory")).toContainText("Out of reach", { timeout: 10000 });
+  } finally {
+    await page.keyboard.up("s");
+  }
   await page.keyboard.press("Escape");
+  await walkTo(page, button(page, "Examine Orange tree"));
   await page.mouse.click(640, 360);
   await button(page, "Use · Pick an orange").click();
-  await expect(page.getByRole("dialog")).toContainText("ripe orange");
+  await expect(page.locator(".inventory")).toContainText("ripe orange");
   await button(page, "Pick up").click();
   await walkTo(page, button(page, "Crew table"));
   await page.keyboard.press("i");
   await button(page, "Crew chair").first().click();
-  await button(page, "Sit down").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(button(page, "Stand up")).toBeVisible();
   await button(page, "Stand up").click();
   await ride(page, "Bridge");
@@ -251,7 +267,7 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await button(page, "Inventory").click();
   await button(page, "Fresh orange").click();
   await button(page, "Use · Eat orange").click();
-  await expect(page.getByRole("dialog")).toContainText("citrus oil");
+  await expect(page.locator(".inventory")).toContainText("citrus oil");
   await button(page, "Orange tree").click();
   await button(page, "Drop").click();
   await expect(button(page, "Examine Orange tree")).toBeVisible();
@@ -261,20 +277,20 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await button(page, "Orange tree").click();
   await expect(button(page, "Pick up")).toBeVisible();
   await button(page, "Use · Pick an orange").click();
-  await expect(page.getByRole("dialog")).toContainText("need more time");
+  await expect(page.locator(".inventory")).toContainText("need more time");
   await expect(page.getByRole("banner")).toContainText("08:00");
 });
 
 test("the café table setting persists and only shared breakfast advances time", async ({ page }) => {
   await start(page);
   await ride(page, "Observation lounge");
-  await approach(page, "Fabricator");
-  await button(page, "Fabricator").click();
+  await approach(page, "Replicator");
+  await button(page, "Replicator").click();
   await page.getByRole("button", { name: /Orchard bowl/ }).click();
   await page.reload();
-  await expect(page.locator(".target-fabricator .waypoint")).toBeVisible({ timeout: 15000 });
-  await approach(page, "Fabricator");
-  await button(page, "Fabricator").click();
+  await expect(page.locator(".target-observe .waypoint")).toBeVisible({ timeout: 15000 });
+  await approach(page, "Replicator");
+  await button(page, "Replicator").click();
   await expect(page.getByRole("button", { name: /Orchard bowl/ })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await approach(page, "Telescope");
@@ -288,4 +304,43 @@ test("the café table setting persists and only shared breakfast advances time",
   await expect(page.getByRole("banner")).toContainText("08:05");
   await page.keyboard.press("Escape");
   await expect(button(page, "Crew table")).toBeVisible();
+});
+
+
+test("click cabin storage, walk away, then retrieve a saved item from the same wardrobe", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("meridian.ship")) return;
+    localStorage.setItem("meridian.ship", JSON.stringify({ room: "quarters" }));
+    const prop = { id: "captain-tree", item: "tree", name: "Orange tree", description: "A tree beside the desk.",
+      x: 2, y: 1.3, z: 2, width: 1.6, height: 2.6, depth: 0.8 };
+    localStorage.setItem("meridian.inventory", JSON.stringify({ "captain-tree": { room: "carried", prop } }));
+  });
+  await page.goto("./");
+  const panel = page.locator(".inventory");
+  const open = async () => {
+    await expect(button(page, "Inventory")).toBeEnabled({ timeout: 20000 });
+    await walkTo(page, page.getByRole("heading", { name: "Your cabin" }));
+    await approach(page, "Wardrobes", "Open Left wardrobe");
+    await page.mouse.click(640, 360);
+    await expect(panel).toContainText("Left wardrobe");
+  };
+  await open();
+  await button(page, "Orange tree Store").click();
+  await expect(panel).toContainText("Orange tree stored");
+  await page.keyboard.down("s");
+  try { await expect(panel).toBeHidden({ timeout: 15000 }); }
+  finally { await page.keyboard.up("s"); }
+  await page.reload();
+  await open();
+  await button(page, "Orange tree Take").click();
+  await page.keyboard.press("Escape");
+  await approach(page, "Dresser", "Open Dresser");
+  await page.mouse.click(640, 360);
+  await expect(panel).toContainText("Dresser");
+  await button(page, "Orange tree Store").click();
+  await button(page, "Orange tree Take").click();
+  await page.keyboard.press("i");
+  await button(page, "Orange tree").click();
+  await expect(panel).toContainText("dwarf orange tree");
+  await expect(panel).not.toContainText("desk");
 });

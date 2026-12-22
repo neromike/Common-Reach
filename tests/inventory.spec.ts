@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { findDrop, placed, reach, useItem, withinReach, type Inventory, type ObjectInfo } from "../src/bridge/inventory";
+import { decodeInventory, transferItem, findDrop, placed, reach, useItem, withinReach, type Inventory, type ObjectInfo } from "../src/bridge/inventory";
 import { lift, office } from "../src/bridge/locations";
 
 const tree: ObjectInfo = {
@@ -38,4 +38,26 @@ test("a carried tree and its harvested fruit keep separate identities across dec
   expect(placed(items, "quarters", [])).toEqual([harvested]);
   expect(harvested.used).toBe(true);
   expect(tree.used).toBeUndefined();
+});
+
+
+test("storage cannot duplicate an item, expose it on the floor or retrieve it from another cabinet", () => {
+  const items: Inventory = { [tree.id]: { room: "carried", prop: tree } };
+  expect(transferItem(items, tree.id, "quarters-locker")).toBe(true);
+  expect(placed(items, "quarters", [tree])).toEqual([]);
+  const restored = decodeInventory(JSON.stringify({ version: 2, items }));
+  expect(transferItem(restored, tree.id, "quarters-dresser")).toBe(false);
+  expect(transferItem(restored, tree.id, "quarters-locker")).toBe(true);
+  expect(restored[tree.id].room).toBe("carried");
+  expect(transferItem(restored, "unknown", "quarters-locker")).toBe(false);
+});
+
+test("previously moved trees keep their state and lose obsolete placement details", () => {
+  const original = { ...tree, used: true, description: "A tree beside the desk." };
+  const loaded = decodeInventory(JSON.stringify({ [tree.id]: { prop: original, room: "quarters" } }));
+  expect(loaded[tree.id].prop.description).not.toContain("desk");
+  expect(loaded[tree.id].prop.used).toBe(true);
+  expect(loaded[tree.id].prop.z).toBe(tree.z - 12);
+  const saved = decodeInventory(JSON.stringify({ version: 2, items: loaded }));
+  expect(saved).toEqual(loaded);
 });

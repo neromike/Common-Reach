@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { roomList, type Activity, type Meal, type Preferences, type Room } from "../bridge/room";
-import type { Station } from "../bridge";
+import type { Landmark } from "../bridge";
 import type { Page } from "./navigation";
 
 const storageKey = "meridian.ship";
@@ -24,7 +24,7 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
   const [home, setHome] = useState(loadHome);
   const [panel, show] = useState<Panel | null>(null);
   const [browse, setBrowse] = useState<Room>("bridge");
-  const [bearing, setBearing] = useState<{ target: Station } | null>(null);
+  const [bearing, setBearing] = useState<{ target: Landmark } | null>(null);
 
   function save(changes: Partial<Home>) {
     const next = { ...home, ...changes };
@@ -44,7 +44,7 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
     show(null);
   }
 
-  function face(target: Station) {
+  function face(target: Landmark) {
     setBearing({ target });
     show(null);
     go("bridge");

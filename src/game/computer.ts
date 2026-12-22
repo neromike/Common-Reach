@@ -62,7 +62,7 @@ export function answerComputer(view: View, input: string): Reply {
     return { text: "Press L to face the turbolift. Walk inside and press E to choose a deck. The bridge is on Deck 01, engineering on 02, your quarters on 03 and the lounge on Deck 04. M opens the directory from anywhere.", station: "directory" };
   }
   if (/\b(quarters|my room|cabin|bedroom|lighting|my messages)\b/.test(q)) {
-    return { text: "Your quarters are on Deck 03. Read messages at the desk, open your records on the shelf or change the lighting at your bedside.", station: "directory" };
+    return { text: "Walk to the end of the hall on Deck 03. Your door opens automatically. You can store personal effects in either wardrobe or the dresser.", station: "directory" };
   }
   if (/\b(workroom|workshop|where( is|s) engineering|scout bay)\b/.test(q)) {
     return { text: "The engineering workroom is on Deck 02. The receiver is straight ahead as you leave the lift. The field manual is on the left and the scout bay on the right.", station: "directory" };
@@ -119,7 +119,7 @@ export function answerComputer(view: View, input: string): Reply {
   }
   if (/\b(mission|briefing|kepler|probe|watch|task|assignment|status|situation|happening|going on)\b/.test(q)) return { text: view.briefing, station: "briefing" };
   if (/\b(breakfast|lounge|food|eat|coffee|tea|quiet|rest|galley|hungry|relax)\b/.test(q)) {
-    return { text: view.outcome ? "Tomas saved you a seat by the window." : view.lounge ?? "I can always tell when the toast is ready. Half the crew goes quiet at once. Imani’s by the window in the lounge.", station: "lounge" };
+    return { text: view.outcome ? "Tomas saved you a seat by the window." : view.lounge ?? "I can always tell when the toast is ready. Half the crew goes quiet at once. Imani often stops by the window in the lounge.", station: "lounge" };
   }
   if (/\b(where are we|where am i|orbit|planet|caelus|rings|outside|view|window|moon)\b/.test(q)) {
     return { text: "We’re in orbit around Caelus, near Kepler Station. Those rings look solid from here. I follow a different piece of ice every time we pass.", station: "lounge" };

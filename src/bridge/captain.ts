@@ -116,14 +116,13 @@ function briefingDesk(m: Model, desk: T.Group) {
   m.box(desk, gold, 0, 0.461, 0.366, 0.026, 0.431, 0.012);
   m.box(desk, gold, 0, 0.461, 0.366, 0.453, 0.019, 0.012);
 
-  // The captain and visitors see the same live information across the desk.
+  // Only the face above the captain’s keyboard carries the live briefing.
   const map = texture(1024, 384, () => {});
   m.box(desk, silver, 0, 1.01, 0.115, 0.536, 0.166, 0.132, 0.038);
   m.box(desk, ink, 0, 1.333, 0.115, 1.538, 0.638, 0.088, 0.043);
-  for (const s of [-1, 1]) {
-    const screen = decal(desk, map, 0, 1.333, 0.115 + s * 0.045, 1.458, 0.547);
-    screen.rotation.y = s > 0 ? 0 : Math.PI;
-  }
+  decal(desk, map, 0, 1.333, 0.07, 1.458, 0.547).rotation.y = Math.PI;
+  m.box(desk, slate, 0, 1.333, 0.16, 1.448, 0.554, 0.023, 0.011);
+  for (let i = -7; i <= 7; i++) m.box(desk, ink, i * 0.052, 1.133, 0.172, 0.029, 0.022, 0.004);
   m.pool(desk, cyan, 0.26, 0, 0.943, 0.087, 2.22, 0.784).rotation.x = -halfPi;
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 12; j++) {
@@ -296,7 +295,7 @@ function gallery(m: Model, wall: T.Group) {
 
 export function captain(m: Model): RoomPlan {
   // Tuck the leading carpet edge under the door sill.
-  carpet(m, 0, -4.42, 8.4, 8.76);
+  carpet(m, 0, -4.42, 8.4, 8.76, "study");
   ceiling(m, 0, -4.4, 8.4, 8.8, 4.05);
   windowBay(m, group(m.root, -1.3, 0, -8.8), 5.8);
   const port = group(m.root, -4.2, 0, -4.42);
@@ -322,11 +321,11 @@ export function captain(m: Model): RoomPlan {
   chair(m, captainSeat, true);
   chair(m, guest, false);
   objects.push(
-    { id: "captain-desk", action: "brief", name: "Command desk", description: "The gold compass on the front matches the one woven into the carpet. Both sides of the display show the same watch briefing.",
+    { id: "captain-desk", action: "brief", name: "Command desk", description: "The gold compass on the front matches the one woven into the carpet. The briefing display faces the captain’s chair.",
       x: desk.position.x, y: 0.47, z: desk.position.z, width: 2.77, height: 0.94, depth: 1.09 },
     { id: "captain-chair", name: "Captain’s chair", description: "The armrests have worn smooth. From here, the whole room is in view over the briefing display.",
       x: captainSeat.position.x, y: 0.8, z: captainSeat.position.z, width: 0.93, height: 1.6, depth: 1.062, seat: Math.PI },
-    { id: "captain-guest", name: "Visitor’s chair", description: "A low swivel chair angled toward the desk. The guest gets a clear view of the briefing.",
+    { id: "captain-guest", name: "Visitor’s chair", description: "A low swivel chair angled toward the desk. Its padded arms are edged in cream.",
       x: guest.position.x, y: 0.61, z: guest.position.z, width: 0.93, height: 1.22, depth: 0.962, angle: guest.rotation.y, seat: guest.rotation.y + Math.PI },
     { id: "captain-notes", name: "Writing pad", description: "A brass stylus rests across the page. Under the top sheet, you can feel the impression of a sketched orbit.",
       x: desk.position.x + 0.977, y: 0.981, z: desk.position.z - 0.094, width: 0.338, height: 0.08, depth: 0.452, angle: -0.239 },
@@ -369,9 +368,9 @@ export function captain(m: Model): RoomPlan {
       x: -2.58, y: 0.618, z: -4.102, width: 0.21, height: 0.04, depth: 0.28, angle: halfPi },
     { id: "captain-cup", item: "mug", name: "Visitor’s mug", description: "A small ceramic mug from the lounge. There’s a tiny maker’s mark under the handle.",
       x: -2.337, y: 0.678, z: -4.177, width: 0.18, height: 0.16, depth: 0.15 },
-    { id: "captain-tree", item: "tree", name: "Orange tree", description: "A dwarf citrus tree beside the desk. The reservoir feeds the roots through a mat of fine fibers.",
+    { id: "captain-tree", item: "tree", name: "Orange tree", description: "A dwarf citrus tree with glossy leaves and thin-skinned fruit. The reservoir feeds the roots through a mat of fine fibers.",
       x: -3.109, y: 1.3, z: -7.748, width: 1.6, height: 2.6, depth: 0.8, angle: 0.342 },
-    { id: "captain-door-tree", item: "tree", name: "Orange tree", description: "The little tree by the door leans toward the windows. Its waxy leaves smell faintly of citrus.",
+    { id: "captain-door-tree", item: "tree", name: "Orange tree", description: "A little tree with a curved trunk and clusters of white buds. Its waxy leaves smell faintly of citrus.",
       x: 2.88, y: 1.3, z: -0.922, width: 1.6, height: 2.6, depth: 0.8, angle: -2.82 },
   );
   const lamp = new T.PointLight(0xfff3d8, 7.7, 5.61);

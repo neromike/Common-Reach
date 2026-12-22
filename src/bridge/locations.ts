@@ -1,3 +1,4 @@
+import { walkResidence } from "./residential";
 import { rooms, type Room } from "./room";
 
 // Shared deck dimensions in metres. Forward is -Z.
@@ -21,6 +22,7 @@ export function walkArea(id: Room, solids: Solid[]) {
     forward: id === "bridge" ? -5.02 : bounds.front + 0.5,
     aft: lift.z - (id === "bridge" ? 1.85 : 1.05),
     bridge: id === "bridge",
+    quarters: id === "quarters",
     solids: furniture.map(o => ({
       ...o, cos: Math.cos(o.angle ?? 0), sin: Math.sin(o.angle ?? 0),
     })),
@@ -84,7 +86,7 @@ function officeWalls(p: Point, oldX: number, open: number) {
 
 // Resolve against the actual sliding gap. The shoulders of the vestibule keep
 // a comfortable viewing distance from the aft screens and guide diagonal entry.
-export function walk(p: Point, dx: number, dz: number, open: number, area = bridgeArea, officeOpen = 0) {
+export function walk(p: Point, dx: number, dz: number, open: number, area = bridgeArea, doorOpen = 0) {
   const cabinLimit = lift.z + lift.depth - 1.62;
   const vestibule = area.aft;
   const right = area.bridge ? office.x + office.length - 0.55 : area.width;
@@ -98,7 +100,8 @@ export function walk(p: Point, dx: number, dz: number, open: number, area = brid
     avoidFurniture(p, area);
     p.x = clamp(p.x, -area.width, right);
     p.z = Math.max(area.forward, p.z);
-    if (area.bridge) officeWalls(p, oldX, officeOpen);
+    if (area.bridge) officeWalls(p, oldX, doorOpen);
+    if (area.quarters) walkResidence(p, oldZ, doorOpen);
     const gap = lift.halfDoor * open - 0.3;
     if (p.z > lift.z + 0.42) {
       p.x = clamp(p.x, -lift.halfCabin + 0.31, lift.halfCabin - 0.31);

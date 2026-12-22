@@ -160,6 +160,7 @@ canvas.riding + div :is(.pocket, .view-tools, .walk-hint, .joystick, .assignment
 .pocket button.examine {
   position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); gap: 6px;
 }
+.pocket .examine b { color: inherit; font-weight: inherit; }
 .pocket .examine span { display: inline; color: var(--mint); }
 .pocket .icon, .pocket b { color: var(--mint); }
 .view-tools { right: var(--edge); gap: 8px; }
@@ -210,7 +211,7 @@ canvas.riding + div :is(.pocket, .view-tools, .walk-hint, .joystick, .assignment
   .vignette { background: linear-gradient(#020912ed, #02091270 23%, transparent 45%, transparent 68%, #020712ca); }
 }
 @media (max-width: 455px) {
-  .pocket { left: calc(50% - 12px); }
+  .pocket { left: 50%; }
   .pocket button:first-child:not(:last-child) { bottom: 118px; }
   .view-tools { gap: 3px; }
   .view-tools button[aria-label="Toggle fullscreen"] { display: none; }

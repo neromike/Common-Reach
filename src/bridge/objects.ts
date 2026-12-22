@@ -1,11 +1,11 @@
 import * as T from "three";
 import { inCabin, walkArea } from "./locations";
-import { distanceTo, findDrop, placed, saveInventory, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
+import { distanceTo, findDrop, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
 import { portable } from "./portable";
 import type { buildRoom } from "./deck";
 import type { Prop } from "./room";
 
-export type Kit = { carried: ObjectInfo[]; nearby: ObjectInfo[] };
+export type Kit = { carried: ObjectInfo[]; nearby: ObjectInfo[]; stored: ObjectInfo[] };
 
 function waterGauge(tree: Prop, side: number): Prop {
   const angle = tree.angle ?? 0;
@@ -32,7 +32,7 @@ function hit(ray: T.Ray, o: ObjectInfo) {
 }
 
 export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inventory,
-  camera: T.PerspectiveCamera, dispose: (o: T.Object3D) => void) {
+  camera: T.PerspectiveCamera, crew: { readonly nearby: ObjectInfo[] }, dispose: (o: T.Object3D) => void) {
   const group = new T.Group();
   room.deck.add(group);
   let objects: ObjectInfo[];
@@ -60,7 +60,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
 
   function nearby() {
     const p = camera.position;
-    return objects.filter(o => withinReach(p, o) && o.id !== seated?.seat.id)
+    return objects.concat(crew.nearby).filter(o => withinReach(p, o, room.id) && o.id !== seated?.seat.id)
       .sort((a, b) => distanceTo(p, a) - distanceTo(p, b));
   }
 
@@ -74,11 +74,22 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
   return {
     get seated() { return !!seated; },
     stand,
-    kit(): Kit {
+    kit(container?: string): Kit {
       const carried = Object.values(inventory).filter(o => o.room === "carried").map(o => o.prop);
       // A reservoir can be read from both sides, but list it only once.
       const unique = new Map(nearby().map(o => [o.id, o]));
-      return { carried, nearby: [...unique.values()] };
+      const stored = Object.values(inventory).filter(o => o.room === "stored" && o.container === container).map(o => o.prop);
+      return { carried, nearby: [...unique.values()], stored };
+    },
+    setStorage(id: string, open: boolean) {
+      if (open && !nearby().some(p => p.id === id && p.storage)) return;
+      room.plan.residence?.setStorage(id, open);
+    },
+    transfer(id: string, container: string) {
+      if (!nearby().some(p => p.id === container && p.storage)) return false;
+      if (!transferItem(inventory, id, container)) return false;
+      saveInventory(inventory);
+      return true;
     },
     pick(ray: T.Ray) {
       return nearby().map(prop => ({ prop, distance: hit(ray, prop) }))
@@ -90,8 +101,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       const o = carried ? inventory[id].prop : nearby().find(p => p.id === id);
       if (!o) return "Move closer to the object.";
       if (action === "sit" && o.seat !== undefined) {
-        if (seated) return "Stand up before changing seats.";
-        seated = { seat: o, origin: camera.position.clone(), yaw: camera.rotation.y };
+        seated = { seat: o, origin: seated?.origin ?? camera.position.clone(), yaw: seated?.yaw ?? camera.rotation.y };
         camera.position.set(o.x, 1.17, o.z);
         camera.rotation.set(o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
         return;

@@ -5,7 +5,27 @@ export const cream = 0xeadfc9, ivory = 0xfff7e7, pearl = 0xd4dbe0;
 export const graphite = 0x182432, slate = 0x415369, silver = 0x9eafb9;
 export const teal = 0x176777, cyan = 0x66f2ff, light = 0xf2fbff, amber = 0xffb465;
 
-export function carpet(m: Model, x: number, z: number, width: number, depth: number) {
+type Weave = "bridge" | "study" | "hall" | "cabin" | "lounge";
+
+// The same two yarns form different motifs in each compartment.
+function pattern(style: Weave, x: number, d: number, swell: number) {
+  switch (style) {
+    case "study": { // Concentric ripples echo the compass rose.
+      const r = Math.hypot(x + 0.394, d - 2.65);
+      return Math.cos(r * 2.37 + 0.51 * Math.sin(x + 1.47 * d));
+    }
+    case "hall":
+      return Math.cos(2.22 * x - 0.46 * Math.sin(d * 1.8)) + 0.12 * Math.cos(d * 3.6);
+    case "cabin": // Long overlapping dunes across the room.
+      return Math.sin(d * 1.68 + 1.28 * Math.cos(0.87 * x + d * 0.56)) + 0.39 * Math.cos(1.5 * x);
+    case "lounge": // Rounded islands with a narrow cream outline.
+      return Math.sin(x * 1.42 + d * 0.54) * Math.cos(d * 1.18 - x * 0.51) + 0.22 * Math.sin(d * 2);
+    case "bridge":
+      return Math.cos(x * 1.13 + swell + 0.79 * Math.sin(x * 0.92 + d * 0.59)) + 0.28 * Math.sin(d * 1.26 - x * 0.5);
+  }
+}
+
+export function carpet(m: Model, x: number, z: number, width: number, depth: number, style: Weave = "bridge") {
   // One uninterrupted inlay per room. Long flowing contours carry across
   // the width of the deck, with individual fibres visible at foot level.
   const map = texture(1024, 1024, c => {
@@ -17,8 +37,7 @@ export function carpet(m: Model, x: number, z: number, width: number, depth: num
       const swell = 1.22 * Math.sin(0.64 * d) + 0.56 * Math.cos(d * 1.23);
       for (let u = 0; u < 1024; u++) {
         const x = (u / 1024 - 0.5) * width;
-        const flow = x * 1.13 + swell + 0.79 * Math.sin(x * 0.92 + d * 0.59);
-        const band = Math.cos(flow) + 0.28 * Math.sin(d * 1.26 - x * 0.5);
+        const band = pattern(style, x, d, swell);
         const linen = band > 0.21 || (band > -0.085 && band < -0.014);
         const pile = noise() * 30 - 16 + (u % 2) * 3;
         const offset = (v * 1024 + u) * 4;

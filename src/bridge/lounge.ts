@@ -6,12 +6,13 @@ import type { Meal, Prop, RoomPlan } from "./room";
 const ocean = 0x28776f, fig = 0x533650, ember = 0xc75240, plum = 0x33273d;
 const saffron = 0xe7a557, coral = 0xee8457, brass = 0xe2a45d, light = 0xffd89c;
 const halfPi = Math.PI / 2;
+const ceilingHeight = 4.1;
 
 // The layered frame leaves a clear sightline through the full width of each bay.
 function panorama(m: Model, wall: T.Group, width: number, radius: number) {
-  const half = width / 2;
+  const half = width / 2, mid = ceilingHeight / 2;
   function opening(inset: number) {
-    const x = half - inset, y = 2.7 - inset, r = radius - inset;
+    const x = half - inset, y = mid - inset, r = radius - inset;
     const p = new T.Shape();
     p.moveTo(-x + r, -y);
     p.lineTo(x - r, -y);
@@ -25,10 +26,10 @@ function panorama(m: Model, wall: T.Group, width: number, radius: number) {
     return p;
   }
   const panel = new T.Shape();
-  panel.moveTo(-half, -2.7);
-  panel.lineTo(half, -2.7);
-  panel.lineTo(half, 2.7);
-  panel.lineTo(-half, 2.7);
+  panel.moveTo(-half, -mid);
+  panel.lineTo(half, -mid);
+  panel.lineTo(half, mid);
+  panel.lineTo(-half, mid);
   panel.closePath();
   for (const [outer, inner, depth, color] of [
     [-1, 0.59, 0.17, plum], [0.19, 0.46, 0.23, fig],
@@ -37,7 +38,7 @@ function panorama(m: Model, wall: T.Group, width: number, radius: number) {
     const shape = outer < 0 ? panel : opening(outer);
     shape.holes.push(opening(inner));
     const surround = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 });
-    m.part(wall, color, 0, 2.7, -0.04, surround, color === light);
+    m.part(wall, color, 0, mid, -0.04, surround, color === light);
   }
   m.box(wall, plum, 0, 0.22, 0.14, width, 0.44, 0.34);
   m.box(wall, brass, 0, 0.505, 0.16, width, 0.15, 0.5, 0.06);
@@ -46,30 +47,34 @@ function panorama(m: Model, wall: T.Group, width: number, radius: number) {
 }
 
 function shell(m: Model) {
-  carpet(m, 0, 1.8, 16.18, 16.55);
-  // A low, softly lit canopy over each row of booths keeps the forward
-  // view open. The rings are visible from the tables instead of down a corridor.
-  m.box(m.root, plum, 0, 5.46, 1.8, 16.22, 0.14, 16.5);
-  for (let j = -5; j <= 5; j++) {
-    m.box(m.root, fig, 0, 5.34, 1.8 + j * 1.49, 7.43, 0.144, 1.458, 0.068);
+  carpet(m, 0, 3.425, 9.72, 13.3, "lounge");
+  panorama(m, group(m.root, 0, 0, -3.15), 9.72, 1.8);
+  m.box(m.root, plum, 0, 4.16, 3.425, 9.78, 0.12, 13.3);
+  // The forward half of the room wraps around the observation glass.
+  // A softer, enclosed vestibule houses the replicator and crew prints.
+  for (let j = -4; j <= 4; j++) {
+    m.box(m.root, fig, 0, 4.04, 3.425 + j * 1.47, 5.13, 0.137, 1.44, 0.063);
   }
-  panorama(m, group(m.root, 0, 0, -6.4), 16.12, 2.52);
   for (const s of [-1, 1]) {
-    m.box(m.root, plum, s * 5.74, 5.026, 1.8, 4.26, 0.87, 16.44, 0.395);
-    m.box(m.root, fig, s * 5.74, 4.64, 1.8, 3.92, 0.236, 16.44, 0.116);
-    for (const x of [3.88, 4.01, 7.52]) m.strip(m.root, light, s * x, 4.521, 1.8, 0.028, 0.022, 16.38);
-    m.pool(m.root, coral, 0.36, s * 4.18, 4.464, 1.8, 2.5, 25).rotation.x = halfPi;
-    for (const z of [-2.3, 5.9]) {
-      const side = group(m.root, 8 * s, 0, z);
-      side.rotation.y = -s * halfPi;
-      panorama(m, side, 8.2, 1.84);
+    const side = group(m.root, s * 4.8, 0, 0.145);
+    side.rotation.y = -s * halfPi;
+    panorama(m, side, 6.59, 1.63);
+    m.box(m.root, plum, s * 3.62, 3.891, 3.425, 2.64, 0.452, 13.29, 0.22);
+    m.box(m.root, fig, s * 3.62, 3.68, 3.425, 2.34, 0.202, 13.29, 0.098);
+    for (const x of [2.59, 2.71, 4.42]) m.strip(m.root, light, s * x, 3.579, 3.425, 0.022, 0.019, 13.18);
+    m.pool(m.root, coral, 0.31, s * 2.73, 3.553, 3.425, 2.33, 19).rotation.x = halfPi;
+
+    const aft = group(m.root, s * 4.8, 0, 6.72);
+    aft.rotation.y = -s * halfPi;
+    m.box(aft, plum, 0, 2.05, -0.078, 6.6, 4.13, 0.161);
+    for (let j = -3; j <= 3; j++) {
+      m.box(aft, 0x925268, j * 0.932, 2.11, 0.011, 0.921, 3.637, 0.114, 0.054);
     }
-    for (const z of [-6.2, 1.8, 9.78]) {
-      // Above the window seat, stop the light short of the back cushions.
-      const bottom = z === 1.8 ? 1.25 : 0;
-      m.box(m.root, fig, s * 7.84, 2.7 + bottom / 2, z, 0.4, 5.4 - bottom, 0.41, 0.095);
-      m.box(m.root, brass, s * 7.639, 3.01, z, 0.031, 3.29, 0.141, 0.015);
-      m.strip(m.root, light, s * 7.621, 3.01, z, 0.018, 3.15, 0.055);
+    m.strip(aft, light, 0, 0.258, 0.057, 6.42, 0.021, 0.026);
+    for (const z of [-2.974, 3.44, 9.82]) {
+      m.box(m.root, fig, s * 4.644, 2.05, z, 0.376, 4.1, 0.377, 0.094);
+      m.box(m.root, brass, s * 4.456, 2.04, z, 0.031, 2.49, 0.141, 0.015);
+      m.strip(m.root, light, s * 4.438, 2.04, z, 0.018, 2.35, 0.055);
     }
   }
 }
@@ -94,7 +99,7 @@ function chair(m: Model, seat: T.Group, color: number) {
 // The frosted shell and amber louvers give the table lantern its low halo.
 function pendant(m: Model, parent: T.Group, x: number, height: number, z: number, radius: number, power = 0) {
   const lamp = group(parent, x, height, z);
-  const drop = 5.4 - height;
+  const drop = ceilingHeight - height;
   m.part(lamp, brass, 0, drop / 2, 0, new T.CylinderGeometry(0.012, 0.012, drop, 8));
   const shade = group(lamp, 0, 0, 0);
   shade.scale.setScalar(radius);
@@ -179,55 +184,39 @@ function breakfast(m: Model, table: T.Group) {
   return setMeal;
 }
 
-function fabricator(m: Model, bay: T.Group) {
-  m.pool(bay, 0, 0.91, 0, 0.016, 0, 4, 2.15).rotation.x = -halfPi;
-  m.box(bay, graphite, 0, 0.12, 0, 2.1, 0.24, 0.78, 0.079);
-  m.box(bay, fig, 0, 0.526, 0, 2.28, 0.8, 0.91, 0.086);
-  m.box(bay, graphite, 0, 0.527, 0.454, 2.034, 0.606, 0.019, 0.009);
-  for (const s of [-1, 1]) {
-    m.box(bay, ocean, s * 0.504, 0.527, 0.476, 0.99, 0.581, 0.049, 0.024);
-    m.box(bay, brass, s * 0.163, 0.684, 0.504, 0.18, 0.045, 0.011);
-  }
-  m.strip(bay, light, 0, 0.12, 0.394, 1.95, 0.022, 0.017);
-  m.box(bay, cream, 0, 0.937, 0, 2.45, 0.135, 1.07, 0.064);
-  m.box(bay, ocean, 0, 1.592, -0.263, 2.21, 1.438, 0.48, 0.2);
-  m.box(bay, brass, 0, 1.437, -0.045, 1.067, 0.86, 0.19, 0.089);
-  m.box(bay, graphite, 0, 1.437, 0.042, 1.016, 0.804, 0.105, 0.052);
-  m.box(bay, plum, 0, 2.05, 0.077, 1.26, 0.402, 0.695, 0.122);
-  m.strip(bay, light, 0, 1.852, 0.237, 0.887, 0.022, 0.219);
-  const emblem = texture(512, 112, c => {
-    c.fillStyle = "#172a3a";
-    c.fillRect(0, 0, 512, 112);
-    c.fillStyle = "#d0f8fa";
-    c.beginPath();
-    c.arc(64, 56, 31, 0, Math.PI);
-    c.fill();
-    c.fillRect(36, 44, 56, 5);
-    for (let i = 0; i < 3; i++) c.fillRect(50 + i * 12, i === 1 ? 12 : 18, 5, i === 1 ? 22 : 16);
-    c.font = "bold 52px monospace";
-    c.fillText("FABRICATOR", 129, 75);
+function replicator(m: Model, bay: T.Group) {
+  // One wall unit. A retractable cover sits over the induction cradle.
+  m.pool(bay, 0, 0.61, 0, 0.016, -0.381, 4.58, 1.78).rotation.x = -halfPi;
+  m.box(bay, graphite, 0, 1.439, -0.395, 2.247, 2.764, 0.315, 0.154);
+  m.box(bay, ivory, 0, 1.45, -0.261, 2.136, 2.664, 0.352, 0.171);
+  m.box(bay, ocean, 0, 1.52, -0.093, 1.928, 2.261, 0.138, 0.068);
+  m.box(bay, brass, 0, 1.47, -0.029, 1.49, 1.062, 0.117, 0.056);
+  m.box(bay, graphite, 0, 1.472, 0.016, 1.418, 0.981, 0.079, 0.039);
+  m.box(bay, ivory, 0, 0.99, 0.217, 1.742, 0.145, 0.696, 0.069);
+  m.box(bay, plum, 0, 2.12, 0.173, 1.784, 0.462, 0.711, 0.13);
+  m.strip(bay, light, 0, 1.884, 0.236, 1.27, 0.016, 0.282);
+  const display = texture(704, 144, c => {
+    c.fillStyle = "#192635";
+    c.fillRect(0, 0, 704, 144);
+    c.fillStyle = "#ffd58c";
+    for (let j = 0; j < 3; j++) c.fillRect(32 + j * 16, 96 - 24 * j, 92 - j * 32, 13);
+    c.fillStyle = "#fff5d8";
+    c.font = "bold 74px monospace";
+    c.fillText("REPLICATOR", 172, 98);
   });
-  decal(bay, emblem, 0, 2.049, 0.426, 0.949, 0.205);
+  decal(bay, display, 0, 2.12, 0.531, 1.423, 0.291);
   for (const s of [-1, 1]) {
-    const x = s * 0.806;
-    for (let i = 0; i < 2; i++) {
-      const y = 1.016 + i * 0.473;
-      if (i) m.box(bay, brass, x, y - 0.039, 0.117, 0.467, 0.055, 0.338, 0.024);
-      for (let j = 0; j < 4; j++) {
-        const color = (j + i) % 2 ? cream : s > 0 ? saffron : coral;
-        m.part(bay, color, x, y + 0.037 + j * 0.055, 0.15, new T.CylinderGeometry(0.145, 0.089, 0.094, 20));
-      }
-    }
-    m.strip(bay, light, s * 0.445, 1.45, 0.094, 0.02, 0.631, 0.013);
+    m.strip(bay, light, s * 0.636, 1.471, 0.061, 0.016, 0.762, 0.014);
+    for (let j = 0; j < 4; j++) m.box(bay, graphite, s * 0.46, 0.548 + j * 0.07, -0.02, 0.603, 0.025, 0.023);
   }
-  m.part(bay, graphite, 0, 1.033, 0.301, new T.CylinderGeometry(0.281, 0.3, 0.065, 32));
-  m.part(bay, light, 0, 1.072, 0.301, new T.CylinderGeometry(0.251, 0.251, 0.019, 32), true);
-  m.part(bay, cream, 0, 1.097, 0.301, new T.CylinderGeometry(0.231, 0.209, 0.031, 32));
-  m.part(bay, silver, 0, 1.113, 0.301, new T.SphereGeometry(0.207, 24, 10, 0, 2 * Math.PI, 0, halfPi));
-  m.part(bay, graphite, 0, 1.339, 0.301, new T.SphereGeometry(0.039, 12, 8));
-  m.pool(bay, 0xffa251, 0.35, 0, 1.4, 0.142, 1.45, 1.41);
-  const lamp = new T.PointLight(0xffc273, 0.72, 1.5);
-  lamp.position.set(0, 1.745, 0.36);
+  m.part(bay, graphite, 0, 1.083, 0.298, new T.CylinderGeometry(0.261, 0.27, 0.052, 32));
+  m.part(bay, light, 0, 1.115, 0.298, new T.CylinderGeometry(0.24, 0.24, 0.017, 32), true);
+  m.part(bay, cream, 0, 1.138, 0.298, new T.CylinderGeometry(0.226, 0.203, 0.031, 32));
+  m.part(bay, silver, 0, 1.151, 0.298, new T.SphereGeometry(0.206, 24, 10, 0, 2 * Math.PI, 0, halfPi));
+  m.part(bay, graphite, 0, 1.377, 0.298, new T.SphereGeometry(0.039, 12, 8));
+  m.pool(bay, 0xffa251, 0.33, 0, 1.412, 0.145, 1.58, 1.4);
+  const lamp = new T.PointLight(0xffcf8d, 0.76, 1.8);
+  lamp.position.set(0, 1.731, 0.388);
   bay.add(lamp);
 }
 
@@ -256,98 +245,46 @@ function telescope(m: Model, base: T.Group) {
   }
 }
 
-// A backlit enamel sign and a citrus press share the fabricator's service counter.
-function galley(m: Model, bay: T.Group) {
-  fabricator(m, bay);
-  const sign = texture(1280, 304, c => {
-    c.fillStyle = "#272034"; c.fillRect(0, 0, 1280, 304);
-    c.translate(159, 152);
-    c.fillStyle = "#f47444";
-    c.beginPath(); c.arc(0, 0, 83, 0, 2 * Math.PI); c.fill();
-    c.strokeStyle = "#ffe5a4"; c.lineWidth = 6;
-    c.beginPath(); c.ellipse(0, 0, 131, 39, -0.38, 0, 2 * Math.PI); c.stroke();
-    c.fillStyle = "#ffda77";
-    for (let i = 0; i < 8; i++) {
-      c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 69, i * Math.PI / 4 + 0.05, (i + 1) * Math.PI / 4 - 0.05);
-      c.fill();
+function sofa(m: Model, seat: T.Group) {
+  m.pool(seat, 0, 0.84, 0, 0.012, 0, 5.44, 2.319).rotation.x = -halfPi;
+  m.box(seat, plum, 0, 0.206, 0, 3.375, 0.412, 0.867, 0.132);
+  m.strip(seat, light, 0, 0.164, 0.438, 3.058, 0.014, 0.013);
+  m.box(seat, 0x16444a, 0, 0.756, -0.391, 3.449, 1.063, 0.292, 0.143);
+  for (const i of [-1, 0, 1]) {
+    const x = 1.008 * i;
+    m.box(seat, ocean, x, 0.479, 0.078, 1, 0.242, 0.937, 0.118);
+    m.box(seat, 0x68a29a, x, 0.476, 0.546, 0.846, 0.009, 0.006);
+    m.box(seat, ocean, x, 0.917, -0.247, 0.998, 0.768, 0.268, 0.133).rotation.x = -0.167;
+    for (const p of [-0.211, 0.211]) {
+      m.part(seat, 0x16444a, x + p, 0.96, -0.115, new T.SphereGeometry(0.018, 8, 6));
     }
-    c.textAlign = "center";
-    c.fillStyle = "#ffeed1"; c.shadowColor = "#ff9b60"; c.shadowBlur = 10;
-    c.font = "bold 133px sans-serif"; c.fillText("PERIHELION", 594, 16);
-    c.fillStyle = "#ffbf79";
-    c.font = "bold 47px monospace"; c.fillText("O R B I T A L    C A F É", 594, 97);
-  });
-  const plaque = group(bay, 1.38, 3.152, 0.16);
-  plaque.rotation.y = 0.47;
-  for (const x of [-0.758, 0.758]) m.box(plaque, brass, x, 1.336, -0.035, 0.033, 2.315, 0.033);
-  m.box(plaque, brass, 0, 0, -0.041, 2.118, 0.615, 0.145, 0.069);
-  m.box(plaque, plum, 0, 0, 0.009, 2.079, 0.577, 0.118, 0.057);
-  decal(plaque, sign, 0, 0, 0.07, 2.003, 0.475);
-  const counter = group(bay, 2.283, 0, 0);
-  m.pool(counter, 0, 0.88, 0.14, 0.014, 0, 5.45, 2.11).rotation.x = -halfPi;
-  for (const [y, h, depth, color] of [
-    [0.109, 0.218, 0.866, graphite], [0.522, 0.746, 0.95, ocean],
-    [0.202, 0.05, 0.989, brass], [0.861, 0.035, 0.999, light], [0.937, 0.135, 1.07, cream],
-  ]) {
-    m.part(counter, color, 0, y, 0, new T.BoxGeometry(2.207, h, depth), color === light);
-    m.part(counter, color, 1.102, y, 0, new T.CylinderGeometry(depth / 2, depth / 2, h, 32), color === light);
   }
-  for (let i = -7; i <= 7; i++) m.box(counter, 0x419286, i * 0.145, 0.526, 0.477, 0.038, 0.59, 0.017);
-  const board = texture(768, 390, c => {
-    c.fillStyle = "#173438"; c.fillRect(0, 0, 768, 390);
-    c.fillStyle = "#ffbf74";
-    c.font = "bold 40px monospace"; c.fillText("ALL DAY   /   DECK 04", 47, 61);
-    for (const [j, dish] of ["Citrus toast", "Orchard bowl", "Tea for two"].entries()) {
-      c.fillStyle = "#fff1db"; c.font = "bold 55px sans-serif"; c.fillText(dish, 47, j * 88 + 161);
-      c.fillStyle = "#7fc8b9"; c.font = "36px monospace"; c.fillText("0" + (j + 1), 661, j * 88 + 156);
-    }
-  });
-  m.box(counter, plum, 0.09, 1.699, -0.351, 2.38, 1.48, 0.25, 0.12);
-  m.box(counter, brass, 0.09, 1.936, -0.223, 1.908, 0.972, 0.026, 0.013);
-  decal(counter, board, 0.09, 1.936, -0.207, 1.862, 0.945);
-  for (let i = 0; i < 3; i++) {
-    const x = -0.555 + i * 0.432;
-    m.part(counter, [coral, saffron, teal][i], x, 1.208, 0.028, new T.CylinderGeometry(0.126, 0.114, 0.392, 20));
-    m.part(counter, brass, x, 1.411, 0.028, new T.CylinderGeometry(0.112, 0.13, 0.042, 20));
-    m.box(counter, graphite, x, 1.164, 0.174, 0.063, 0.066, 0.142, 0.03);
-  }
-  return plaque;
-}
-
-function booth(m: Model, bench: T.Group, width: number, count: number, cloth: number) {
-  m.pool(bench, 0, 0.8, 0, 0.012, 0, width * 1.7, 1.94).rotation.x = -halfPi;
-  m.box(bench, plum, 0, 0.206, 0, width - 0.084, 0.412, 0.777, 0.087);
-  m.strip(bench, light, 0, 0.164, 0.386, width - 0.174, 0.015, 0.012);
-  m.box(bench, fig, 0, 0.835, -0.365, width, 1.095, 0.212, 0.1);
-  m.box(bench, brass, 0, 1.302, -0.463, width - 0.157, 0.029, 0.024);
-  const span = width / count;
-  for (let j = 0; j < count; j++) {
-    const x = span * (j + 0.5) - width / 2;
-    m.box(bench, cloth, x, 0.467, 0.076, span - 0.008, 0.212, 0.81, 0.105);
-    m.box(bench, brass, x, 0.467, 0.48, span - 0.164, 0.009, 0.006);
-    for (const d of [-1, 0, 1]) {
-      m.box(bench, cloth, x + d * span / 3, 0.931, -0.24, span / 3 - 0.004, 0.805, 0.215, 0.105).rotation.x = -0.126;
-    }
+  for (const side of [-1, 1]) {
+    m.box(seat, 0x16444a, side * 1.609, 0.558, 0.013, 0.215, 0.644, 1.102, 0.104);
+    const pillow = group(seat, side * 1.226, 0.807, 0.117);
+    pillow.rotation.set(-0.317, -side * 0.318, -side * 0.234);
+    m.box(pillow, side < 0 ? saffron : coral, 0, 0, 0, 0.556, 0.503, 0.251, 0.122);
+    for (const x of [-0.114, -0.076, 0.076, 0.114]) m.box(pillow, cream, x, 0, 0.125, 0.014, 0.267, 0.004);
   }
 }
 
-function cafeTable(m: Model, table: T.Group, width: number, depth: number) {
-  m.pool(table, 0, 0.8, 0, 0.013, 0, width * 1.95, depth * 2.1).rotation.x = -halfPi;
-  for (const s of [-1, 1]) {
-    const x = width * s * 0.3;
-    m.part(table, graphite, x, 0.381, 0, new T.CylinderGeometry(0.092, 0.116, 0.744, 16));
-    m.part(table, brass, x, 0.042, 0, new T.CylinderGeometry(0.167, 0.219, 0.074, 16));
-  }
-  m.box(table, brass, 0, 0.746, 0, width, 0.112, depth, 0.055);
-  m.box(table, cream, 0, 0.809, 0, width + 0.023, 0.057, depth + 0.023, 0.027);
-  m.box(table, fig, 0, 0.84, 0, 0.381, 0.009, depth + 0.032);
-  m.part(table, brass, 0, 0.872, 0, new T.CylinderGeometry(0.087, 0.115, 0.056, 20));
-  m.part(table, light, 0, 0.989, 0, new T.CylinderGeometry(0.054, 0.082, 0.18, 20), true);
-  m.pool(table, 0xffb66d, 0.51, 0, 1, 0.09, 0.8, 0.83);
-  m.pool(table, 0xffaf4a, 0.39, 0, 0.847, 0, 1.09, 0.916).rotation.x = -halfPi;
+function coffeeTable(m: Model, table: T.Group) {
+  m.pool(table, 0, 0.75, 0, 0.013, 0, 3.48, 1.563).rotation.x = -halfPi;
+  const ellipse = (y: number, height: number, color: number, width: number, depth: number) => {
+    const part = m.part(table, color, 0, y, 0, new T.CylinderGeometry(1, 1, height, 48));
+    part.scale.set(width / 2, 1, depth / 2);
+  };
+  ellipse(0.061, 0.122, plum, 1.317, 0.553);
+  ellipse(0.281, 0.438, fig, 0.652, 0.331);
+  ellipse(0.528, 0.085, brass, 2.041, 0.845);
+  ellipse(0.583, 0.034, cream, 2.059, 0.861);
+  m.part(table, brass, 0, 0.632, 0, new T.CylinderGeometry(0.087, 0.115, 0.063, 20));
+  m.part(table, light, 0, 0.751, 0, new T.CylinderGeometry(0.054, 0.082, 0.18, 20), true);
+  m.pool(table, 0xffb66d, 0.51, 0, 0.753, 0.091, 0.8, 0.83);
+  m.pool(table, 0xffaf4a, 0.39, 0, 0.608, 0, 1.09, 0.916).rotation.x = -halfPi;
 }
 
-// Two enamel prints hang opposite the windows. A cup forms the horizon
+// Two enamel prints hang by the lift. A cup forms the horizon
 // beneath the sun in one and the ringed planet in the other.
 function print(m: Model, panel: T.Group, day: boolean) {
   m.box(panel, plum, 0, 0, 0, 2.86, 1.66, 0.121, 0.057);
@@ -380,7 +317,7 @@ export function lounge(m: Model): RoomPlan {
   const solids: RoomPlan["solids"] = [];
   const objects: Prop[] = [];
 
-  // Tables, their contents and the booths use the same local coordinates
+  // Furniture and its contents use the same local coordinates
   // for geometry and picking. All interaction bounds are stored in deck space.
   function location(parent: T.Group, center: Triple) {
     const { x, y, z } = parent.localToWorld(new T.Vector3(...center));
@@ -402,7 +339,7 @@ export function lounge(m: Model): RoomPlan {
   }
   function hang(parent: T.Group, id: string, x: number, y: number, z: number, radius: number, power = 0) {
     pendant(m, parent, x, y, z, radius, power);
-    mark(parent, id + "-lamp", "Perihelion lamp", "Amber light spills through the fins. The lower shade keeps glare off the windows.",
+    mark(parent, id + "-lamp", "Reading lamp", "Amber light spills through the fins. The lower shade keeps glare off the windows.",
       [x, y, z], [2 * radius, 1.38 * radius, 2 * radius]);
   }
   function cup(parent: T.Group, id: string, name: string, description: string, center: Triple) {
@@ -413,26 +350,6 @@ export function lounge(m: Model): RoomPlan {
     tree.rotation.y = angle;
     mark(tree, id, "Orange tree", description, [0, 1.3, 0], [1.6, 2.6, 0.8], { item: "tree" });
   }
-  function seats(id: string, name: string, x: number, z: number, width: number,
-    count: number, yaw: number, cloth: number, description: string) {
-    const bench = place(m.root, x, z, width, 0.97, yaw + Math.PI);
-    booth(m, bench, width, count, cloth);
-    const span = width / count;
-    for (let j = 0; j < count; j++) {
-      mark(bench, id + "-" + (j + 1), name + " · " + (j + 1), description,
-        [span * (j + 0.5) - width / 2, 0.69, 0], [span, 1.38, 0.97], { seat: yaw });
-    }
-  }
-  function diningTable(id: string, name: string, x: number, z: number, width: number, depth: number) {
-    const tabletop = place(m.root, x, z, width, depth);
-    cafeTable(m, tabletop, width, depth);
-    mark(tabletop, id, name, "A satin ceramic top with two anchored feet. Someone has traced little circles in the condensation.",
-      [0, 0.42, 0], [width, 0.84, depth]);
-    mark(tabletop, id + "-votive", "Table light", "A sealed light cell. A little pulse in the diffuser gives the illusion of a flame.",
-      [0, 0.965, 0], [0.219, 0.24, 0.219]);
-    return tabletop;
-  }
-
   const table = place(m.root, -2.54, -0.68, 1.52, 1.52);
   const showDish = breakfast(m, table);
   mark(table, "crew-table", "Crew table", "Two places by the glass. Imani likes to watch the edge of the moon cross the rings over breakfast.",
@@ -461,89 +378,65 @@ export function lounge(m: Model): RoomPlan {
     showDish(choice);
     const [name, description] = {
       toast: ["Citrus toast", "Sourdough with orange marmalade. A few grains of salt sparkle on the crust."],
-      fruit: ["Orchard bowl", "Pear slices, grapes and strawberries chilled in the galley."],
+      fruit: ["Orchard bowl", "Chilled pear slices, grapes and strawberries."],
       tea: ["Tea for two", "Steam from the pot smells of black tea and orange peel."],
     }[choice];
     for (const plate of plates) Object.assign(plate, { name, description });
   }
   setMeal("toast");
 
-  const kitchen = place(m.root, 3.54, -1.57, 2.45, 1.15, -0.68);
-  const plaque = galley(m, kitchen);
-  mark(kitchen, "fabricator", "Galley fabricator", "A covered plate waits in the serving bay. Choose a dish here to change the setting at the crew table.",
-    [0, 1.126, 0], [2.45, 2.247, 1.09], { action: "fabricator" });
-  mark(plaque, "sign", "Perihelion", "The point in an orbit nearest the Sun. The cooks chose a slice of orange for their emblem.",
-    [0, 0, -0.022], [2.118, 0.615, 0.184]);
-  place(kitchen, 2.531, 0, 2.771, 1.069);
-  mark(kitchen, "bar", "Citrus bar", "A curved ceramic counter. The little channels below the rim drain spilled juice back to the recycler.",
-    [2.531, 0.502, 0], [2.771, 1.005, 1.069]);
-  mark(kitchen, "menu", "All-day menu", "Citrus toast, orchard bowls and tea for two. A night watch ends at breakfast for somebody.",
-    [2.373, 1.699, -0.314], [2.38, 1.481, 0.311], { action: "fabricator" });
-  mark(kitchen, "press", "Cold press", "Each reservoir has a different blend. Today’s choices are blood orange, tangerine and mint.",
-    [2.16, 1.221, 0.073], [1.157, 0.436, 0.371]);
-  hang(kitchen, "bar", 3.093, 2.838, 0.59, 0.328, 4.84);
-  for (let i = 0; i < 2; i++) {
-    const x = 1.703 + i * 1.385;
-    const stool = place(kitchen, x, 1.124, 0.72, 0.734, Math.PI);
-    chair(m, stool, ember);
-    mark(stool, "bar-chair-" + i, "Counter seat", "A padded seat beside the juice press. From here you can read the specials.",
-      [0, 0.55, 0], [0.749, 1.105, 0.784], { seat: -0.68 });
-  }
-  cup(kitchen, "bar-mug", "Café mug", "A crew mug waiting at the end of the bar.", [3.271, 1.085, 0.245]);
+  const unit = place(m.root, 4.16, 5.86, 2.25, 1.14, -halfPi);
+  replicator(m, unit);
+  mark(unit, "fabricator", "Replicator", "The cover keeps the heat in. Choose a dish here to change what’s served at the crew table.",
+    [0, 1.426, 0], [2.247, 2.767, 1.137], { action: "fabricator" });
 
-  const scope = place(m.root, 0, -5.38, 0.76, 0.89);
+  const scope = place(m.root, 0, -2.29, 0.76, 0.89);
   telescope(m, scope);
   mark(scope, "scope", "Observation telescope", "The glass is trained on Caelus. The mount compensates for Meridian’s motion.",
     [0, 0.79, 0], [0.76, 1.58, 0.91], { action: "observe" });
 
-  for (const s of [-1, 1]) {
-    const id = s < 0 ? "port" : "starboard";
-    const x = s * 4.636;
-    seats(id + "-window", "Window seat", x, -5.398, 3.888, 3, Math.PI, s < 0 ? ocean : ember,
-      "A low banquette just below the viewing glass. The backrest hums quietly as the ship changes attitude.");
-    const nook = diningTable(id + "-table", "Window table", x, -4.283, 2.429, 0.796);
-    hang(nook, id + "-window", s * 0.708, 2.15, 0, 0.28);
-    mark(nook, s < 0 ? "book" : "atlas", s < 0 ? "Field atlas" : "Pilot’s field atlas",
-      s < 0 ? "An old café menu marks a page of star charts. Someone has corrected the marmalade recipe in pencil." : "The pages fall open at the next ring crossing.",
-      [-s * 0.781, 0.858, 0.074], [0.21, 0.04, 0.28], { item: "book" });
-    cup(nook, id + "-cup", "Window mug", "A warm ceramic mug. Its base has a rubber ring to keep it from slipping.",
-      [s * 0.656, 0.918, 0.042]);
-    const panel = group(m.root, s * 5.618, 2.159, 9.734);
-    panel.rotation.y = Math.PI;
-    print(m, panel, s < 0);
-    mark(panel, id + "-print", s < 0 ? "First Light" : "Late Watch",
-      "A print from the opening of Perihelion. The artists on each watch drew the view over their first cup of tea.",
-      [0, 0, 0], [2.86, 1.66, 0.14]);
+  // One sofa, with an independent camera position on each cushion.
+  const couch = place(m.root, 3.694, 0.69, 3.45, 1.104, -halfPi);
+  sofa(m, couch);
+  for (const i of [-1, 0, 1]) {
+    mark(couch, "starboard-window-" + (i + 2), "Sofa · " + (i + 2),
+      "The cushions give a little at the seams. You can watch the light change on the opposite window.",
+      [i * 1.008, 0.65, 0], [1.005, 1.3, 1.104], { seat: halfPi });
   }
-  for (const [id, name, x, z, cloth] of [
-    ["sun", "Sun booth", -5.765, -0.246, ember],
-    ["ring", "Ring booth", -5.765, 5.428, ocean],
-    ["moon", "Moon booth", 5.765, 5.428, ember],
-  ] as const) {
-    const guest = diningTable(id + "-table", name + " table", x, z, 2.233, 1.061);
-    hang(guest, id, 0, 2.244, 0, 0.389, id === "sun" ? 0 : 4.8);
-    for (const s of [-1, 1]) {
-      seats(id + (s < 0 ? "-aft" : "-forward"), name, x, z + s * 1.018, 2.671, 2, s < 0 ? Math.PI : 0,
-        cloth, s < 0 ? "A deep seat facing the lift. The high back softens the clink of the galley plates."
-          : "A deep seat facing the observation windows. The usual spot for a quiet conversation after a watch.");
-    }
-    const aisle = -Math.sign(x);
-    cup(guest, id + "-mug", "Tea mug", "A heavy stoneware mug from the café’s first set.", [aisle * 0.732, 0.918, 0.234]);
-    mark(guest, id + "-orange", "Orange", "A ripe orange from the lounge trees, set out for the next watch.",
-      [aisle * 0.408, 0.908, -0.209], [0.14, 0.14, 0.14], { item: "orange" });
+  const low = place(m.root, 2.459, 0.69, 2.059, 0.861, -halfPi);
+  coffeeTable(m, low);
+  mark(low, "starboard-table", "Coffee table", "A low oval table. A faint ring in the surface marks where someone left a hot cup.",
+    [0, 0.3, 0], [2.059, 0.6, 0.861]);
+  mark(low, "starboard-table-votive", "Table light", "A sealed cell warms the light to the color of a candle flame.",
+    [0, 0.724, 0], [0.23, 0.249, 0.23]);
+  hang(low, "starboard-window", 0.481, 2.215, -0.456, 0.345, 4.24);
+  mark(low, "book", "Field atlas", "A folded sheet marks a page of star charts. Someone has scribbled a marmalade recipe on the back.",
+    [-0.604, 0.62, 0.012], [0.21, 0.04, 0.28], { item: "book" });
+  cup(low, "starboard-cup", "Ceramic mug", "A warm ceramic mug. Its base has a rubber ring to keep it from slipping.",
+    [0.595, 0.68, 0.057]);
+
+  for (const side of [-1, 1]) {
+    const day = side < 0;
+    const size = day ? 1 : 0.737;
+    const panel = group(m.root, side * 4.657, 2.06, day ? 5.76 : 8.28);
+    panel.rotation.y = -side * halfPi;
+    panel.scale.set(size, size, 1);
+    print(m, panel, day);
+    mark(panel, day ? "port-print" : "starboard-print", day ? "First Light" : "Late Watch",
+      "A pair of prints by two crewmates on opposite watches. Both drew the view over their first cup of tea.",
+      [0, 0, 0], [2.86 * size, 1.66 * size, 0.14]);
   }
 
-  citrus("orange-tree", -1.7, 2.1, 0, "A dwarf orange tree beside the aisle. The galley uses its peel to scent the tea.");
-  citrus("bow-tree", -2.287, -3.671, 0.34, "Light from Caelus spills over the leaves. A few new blossoms are just opening.");
-  citrus("press-tree", 6.981, 2.468, -halfPi, "A fruiting tree beside the press. Its water gauge glows under the glossy leaves.");
-  citrus("aft-tree", 6.31, 7.967, Math.PI, "A late crop of small, fragrant oranges. The crew picks them on the way off shift.");
+  citrus("orange-tree", -1.7, 2.1, 0, "A dwarf orange tree. The fragrant peel makes a good addition to black tea.");
+  citrus("bow-tree", 3.86, -1.89, -halfPi, "White blossoms are just opening between the glossy leaves.");
+  citrus("aft-tree", -3.85, 7.873, halfPi, "Several clusters of small oranges hang from the lower branches.");
 
   return {
     solids, objects, setMeal,
     spots: [
       { id: "meal", x: table.position.x, y: 1.17, z: table.position.z },
       { id: "observe", x: scope.position.x, y: 1.55, z: scope.position.z },
-      { id: "fabricator", x: 3.281, y: 1.657, z: -1.252 },
+      { id: "fabricator", x: 3.74, y: 1.65, z: unit.position.z },
     ],
   };
 }

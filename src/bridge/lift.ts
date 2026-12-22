@@ -96,9 +96,9 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
     },
     get traveling() { return traveling; },
     get open() { return doors.open; },
-    step(p: T.Vector3, dt: number) {
+    step(p: T.Vector3, dt: number, crewCall = false) {
       if (atDoor(p)) called = false;
-      const moving = doors.step(!traveling && (called || atDoor(p)), dt);
+      const moving = doors.step(!traveling && (called || crewCall || atDoor(p)), dt);
       if (traveling && !moving) {
         transit -= dt;
         if (transit > 0) return "moving";

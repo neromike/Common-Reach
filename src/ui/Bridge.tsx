@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
-import type { createBridge, Station } from "../bridge";
+import type { createBridge, Landmark, Station } from "../bridge";
 import type { View } from "../game";
 import { activities, rooms, type Activity } from "../bridge/room";
 import { activityIcons, activityName } from "./Directory";
@@ -42,17 +42,19 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   const workstations = useWorkstations();
   const { assignments, configuring, configure } = workstations;
   const [selection, setSelection] = useState<Station | ObjectInfo | null>();
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState<number>();
   const [seated, setSeated] = useState(false);
   const browsing = selection !== undefined;
-  const walking = active && !focused && !configuring && !browsing;
+  const walking = active && !focused && !configuring;
+  const [inCabinRoom, setInCabinRoom] = useState(false);
   const { go, view, travel, openSurvey } = useGame();
   const { home, bearing } = travel;
   const current = rooms[home.room];
   const [inOffice, setInOffice] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene | null>(null);
-  const pendingFace = useRef<Station | null>(null);
+  const pendingFace = useRef<Landmark | null>(null);
+  const lastCabin = useRef(false);
   const lastOffice = useRef(false);
   const nearestDesk = useRef<Place | null>(null);
   const sitting = useRef(false);
@@ -69,13 +71,19 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   }, [view, active, assignments]);
 
   function useStation(id: Station) {
-    if (scene.current?.canUse(id)) openStation(isDesk(id) ? assignments[id] : id);
+    if (!scene.current?.canUse(id)) return;
+    setSelection(undefined);
+    openStation(isDesk(id) ? assignments[id] : id);
   }
   const activate = useEffectEvent(useStation);
-  const examine = useEffectEvent((o: Station | ObjectInfo) => {
-    if (o === "lift" || o === "select" || o === "directory") useStation(o);
-    else setSelection(o);
-  });
+  function inspect(o: Station | ObjectInfo | null) {
+    if (o === "lift" || o === "select" || o === "directory") return useStation(o);
+    if (o && typeof o !== "string" && o.seat !== undefined) {
+      scene.current?.act(o.id, "sit");
+      setSelection(undefined);
+    } else setSelection(o);
+  }
+  const examine = useEffectEvent(inspect);
 
   // The camera updates only DOM transforms. Never render the station tree per frame.
   useEffect(() => {
@@ -83,10 +91,17 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
     async function load() {
       const { createBridge } = await import("../bridge");
       if (disposed) return;
-      const bridge = createBridge(canvas.current!, (markers, captain, sittingDown, aimed) => {
+      const bridge = createBridge(canvas.current!, (markers, captain, sittingDown, aimed, cabinRoom = false) => {
         const hint = prompt.current!;
         hint.hidden = !aimed;
-        if (aimed) hint.querySelector("span")!.textContent = aimed.name;
+        if (aimed) {
+          hint.querySelector("b")!.textContent = aimed.seat !== undefined ? "Sit on" : aimed.storage ? "Open" : "Examine";
+          hint.querySelector("span")!.textContent = aimed.name;
+        }
+        if (lastCabin.current !== cabinRoom) {
+          lastCabin.current = cabinRoom;
+          setInCabinRoom(cabinRoom);
+        }
         if (sittingDown !== sitting.current) {
           sitting.current = sittingDown;
           setSeated(sittingDown);
@@ -142,9 +157,12 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   }, [bearing]);
 
   useEffect(() => {
-    state.current.active = active && !configuring && !browsing;
+    state.current.active = active && !configuring;
     scene.current?.setActive(state.current.active);
-  }, [active, configuring, browsing]);
+  }, [active, configuring]);
+  useEffect(() => {
+    if (!walking) setSelection(undefined);
+  }, [walking]);
   useEffect(() => {
     state.current.focused = focused;
     state.current.speaking = speaking;
@@ -157,9 +175,14 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       const id = nearest.current;
       if (e.code === "KeyE") {
         if (id) activate(id);
-        else setSelection(scene.current?.aimedAt() ?? null);
+        else examine(scene.current.aimedAt() ?? null);
       }
-      if (e.code === "KeyI") setSelection(null);
+      if (e.code === "KeyI") setSelection(current => current === null ? undefined : null);
+      if (e.key === "Escape" && browsing) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelection(undefined);
+      }
       if (e.code === "KeyC" && scene.current?.canUse("computer")) {
         e.preventDefault();
         activate("computer");
@@ -169,9 +192,9 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       if (e.code === "KeyL") scene.current?.faceLift();
       if (e.code === "KeyR") scene.current?.reset();
     }
-    window.addEventListener("keydown", interact);
-    return () => window.removeEventListener("keydown", interact);
-  }, [walking, configure, home.room, inOffice]);
+    window.addEventListener("keydown", interact, true);
+    return () => window.removeEventListener("keydown", interact, true);
+  }, [walking, configure, browsing]);
 
   function openStation(app: Target) {
     if (app === "lift") scene.current?.callLift();
@@ -228,7 +251,7 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         </button>
       </aside> : <aside className="assignment room-name" aria-live="polite">
         <div className="eyebrow"><span className="beacon" />Meridian · Deck {current.deck}</div>
-        <h1>{inOffice ? "Captain’s room" : current.name}</h1>
+        <h1>{inOffice ? "Captain’s room" : inCabinRoom ? "Your cabin" : current.name}</h1>
       </aside>}
       <div className="joystick" aria-hidden="true"
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
@@ -242,12 +265,12 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       </div>
       <div className="arriving" role="status"><Icon name="lift" />Turbolift · Deck {current.deck} · {current.name}</div>
       <div className="pocket">
-        <button hidden className="examine" ref={prompt} onClick={() => setSelection(scene.current?.aimedAt() ?? null)}>
-          <Icon name="inspect" />Examine <span />
+        <button hidden className="examine" ref={prompt} onClick={() => inspect(scene.current?.aimedAt() ?? null)}>
+          <Icon name="inspect" /><b /> <span />
         </button>
         {seated && <button className="stand" onClick={() => scene.current?.stand()}><Icon name="seat" />Stand up</button>}
-        <button aria-label="Inventory" title="Inventory and nearby objects (I)" onClick={() => { if (scene.current) setSelection(null); }}>
-          <Icon name="bag" /><span>Inventory</span>{count > 0 && <b>{count}</b>}<kbd>I</kbd>
+        <button aria-label="Inventory" disabled={count === undefined} title="Inventory and nearby objects (I)" onClick={() => { if (scene.current) setSelection(current => current === null ? undefined : null); }}>
+          <Icon name="bag" /><span>Inventory</span>{!!count && <b>{count}</b>}<kbd>I</kbd>
         </button>
       </div>
       <div className="view-tools">
@@ -258,15 +281,13 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
           <Icon name={inOffice ? "bridge" : "command"} />
           {inOffice ? "To bridge" : "Captain’s room"}<kbd>B</kbd>
         </button>}
-        {!inOffice && <button title="Face lift (L)" aria-label="Face lift" onClick={() => scene.current?.faceLift()}><Icon name="lift" /></button>}
-        <button title="Recenter view (R)" aria-label="Recenter view" onClick={() => scene.current?.reset()}><Icon name="reset" /></button>
         {document.fullscreenEnabled && <button title="Toggle fullscreen" aria-label="Toggle fullscreen"
           onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>
           <Icon name="full" /></button>}
       </div>
     </div>
-    {browsing && scene.current && <Inventory scene={scene.current} initial={selection}
-      close={() => setSelection(undefined)} activate={useStation} assignments={assignments} changed={setCount} />}
+    {walking && browsing && scene.current && <Inventory scene={scene.current} selection={selection}
+      select={inspect} close={() => setSelection(undefined)} activate={useStation} assignments={assignments} changed={setCount} />}
     {configuring && <Workstations {...workstations} />}
   </div>;
 }

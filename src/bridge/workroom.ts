@@ -1,5 +1,5 @@
 import * as T from "three";
-import { amber, carpet, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
+import { amber, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
 import type { Readouts } from "./instruments";
 import { decal, group, type Model, texture } from "./model";
 import type { RoomPlan } from "./room";
@@ -66,8 +66,55 @@ function serviceWall(m: Model, side: number) {
   }
 }
 
+function metalDeck(m: Model) {
+  const plate = texture(512, 512, c => {
+    c.fillStyle = "#080f17";
+    c.fillRect(0, 0, 512, 512);
+    c.beginPath();
+    c.moveTo(24, 3);
+    for (const [x, y] of [[488, 3], [509, 24], [509, 488], [488, 509], [24, 509], [3, 488], [3, 24]]) c.lineTo(x, y);
+    c.closePath();
+    c.lineWidth = 3;
+    c.strokeStyle = "#637078";
+    c.stroke();
+    c.clip();
+    const steel = c.createLinearGradient(0, 0, 140, 520);
+    steel.addColorStop(0, "#34404a");
+    steel.addColorStop(0.42, "#252e38");
+    steel.addColorStop(1, "#1c242e");
+    c.fillStyle = steel;
+    c.fill();
+    let seed = 31;
+    const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 13000; i++) {
+      c.fillStyle = i % 2 ? "#cceeff0a" : "#05071019";
+      c.fillRect(noise() * 560 - 48, noise() * 512, noise() * 72, 1);
+    }
+    for (const x of [28, 484]) for (const y of [28, 484]) {
+      c.fillStyle = "#0c1119";
+      c.beginPath(); c.arc(x, y, 8, 0, 2 * Math.PI); c.fill();
+      c.fillStyle = "#798896";
+      c.fillRect(x - 4, y - 1, 8, 2);
+    }
+    for (const x of [50, 430]) for (let j = 0; j < 8; j++) {
+      c.fillStyle = "#101922";
+      c.fillRect(x, 218 + j * 10, 32, 5);
+      c.fillStyle = "#58616b";
+      c.fillRect(x, 223 + j * 10, 32, 1);
+    }
+  });
+  plate.wrapS = plate.wrapT = T.RepeatWrapping;
+  plate.repeat.set(6, 6);
+  const floor = new T.Mesh(new T.PlaneGeometry(12.88, 13.04), new T.MeshPhongMaterial({
+    map: plate, specular: 0x45586a, shininess: 36,
+  }));
+  floor.rotation.x = -quarter;
+  floor.position.z = 3.5;
+  m.root.add(floor);
+}
+
 function shell(m: Model) {
-  carpet(m, 0, 3.5, 12.88, 13.04);
+  metalDeck(m);
   ceiling(m, 0, 3.5, 12.9, 13.1, 4.4);
   const front = group(m.root, 0, 0, -3);
   m.box(front, ink, 0, 2.2, 0, 6.78, 4.4, 0.26);
@@ -82,7 +129,7 @@ function shell(m: Model) {
       m.box(front, silver, s * x, 2.2, 0.11, 0.28, 4.4, 0.45, 0.113);
       m.strip(front, cyan, s * x, 2.23, 0.334, 0.031, 2.3, 0.013);
     }
-    // Mark the aisle without covering the sound-absorbing deck.
+    // Recessed guide lights run between the removable service plates.
     const lane = group(m.root, s * 1.05, 0.009, 5.43);
     m.box(lane, slate, 0, 0, 0, 0.073, 0.009, 8.64);
     for (let i = -3; i <= 3; i++) {

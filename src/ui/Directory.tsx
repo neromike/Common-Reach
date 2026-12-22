@@ -8,8 +8,8 @@ import "./directory.css";
 const decks: Record<Room, { icon: IconName; description: string; actions: Activity[] }> = {
   bridge: { icon: "bridge", description: "Forward · Watch stations · Captain’s room", actions: ["plot", "systems", "brief", "archive"] },
   workroom: { icon: "engineering", description: "Aft port · Receiver · Scout · Manual", actions: ["receiver", "scout", "manual"] },
-  quarters: { icon: "quarters", description: "Starboard · Messages · Records · Lights", actions: ["messages", "records", "lights"] },
-  lounge: { icon: "tea", description: "Port bow · Perihelion café · Telescope", actions: ["meal", "fabricator", "observe"] },
+  quarters: { icon: "quarters", description: "Cabins · Your room is at the far end", actions: ["messages", "records", "lights"] },
+  lounge: { icon: "tea", description: "Port bow · Replicator · Telescope", actions: ["meal", "fabricator", "observe"] },
 };
 
 export const activityIcons: Record<Activity, IconName> = {
@@ -64,6 +64,11 @@ function DeckList() {
             <button onClick={() => face("computer")}><Icon name="computer" />Meridian</button>
           </>}
         </>}
+        {guide && location === "quarters" && <>
+          <button onClick={() => face("cabin")}><Icon name="quarters" />Your cabin</button>
+          <button onClick={() => face("wardrobe")}><Icon name="bag" />Wardrobes</button>
+          <button onClick={() => face("dresser")}><Icon name="bag" />Dresser</button>
+        </>}
         {decks[location].actions.map(id => <button key={id} onClick={() => guide ? face(id) : interact(id)}>
           <Icon name={activityIcons[id]} />{activityName(id, home.evening, !!view.outcome)}
         </button>)}
@@ -71,7 +76,7 @@ function DeckList() {
   </>;
 }
 
-function Fabricator() {
+function Replicator() {
   const { travel, view } = useGame();
   return <>
     <h2>Table for two</h2>
@@ -103,7 +108,7 @@ export function Directory() {
   const ref = useRef<HTMLDialogElement>(null);
   const { panel, show } = travel;
   const deckList = panel === "lift" || panel === "directory";
-  const label = panel === "lift" ? "Lift" : panel === "fabricator" ? "Fabricator" :
+  const label = panel === "lift" ? "Lift" : panel === "fabricator" ? "Replicator" :
     panel === "observation" ? "Telescope" : "Deck directory";
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog className="directory" aria-label={label} ref={ref} onCancel={() => show(null)}
@@ -122,6 +127,6 @@ export function Directory() {
       Meridian · {panel === "directory" ? "Deck " + rooms[travel.graphics ? travel.home.room : travel.browse].deck : label}
       <button aria-label="Close" onClick={() => show(null)}><Icon name="close" /></button>
     </div>
-    {deckList ? <DeckList /> : panel === "fabricator" ? <Fabricator /> : <Observation />}
+    {deckList ? <DeckList /> : panel === "fabricator" ? <Replicator /> : <Observation />}
   </dialog>;
 }

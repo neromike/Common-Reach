@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { createBridge, Station } from "../bridge";
 import { useLabels, type Action, type ObjectInfo } from "../bridge/inventory";
 import { activities } from "../bridge/room";
@@ -29,7 +29,7 @@ function stationInfo(id: Station, assignments: Assignments) {
     messages: "Your private terminal holds messages from the crew and the current assignment.",
     meal: "The window table is set for two. There’s an open seat for the officer on watch.",
     observe: "A stabilized telescope tracks the ring plane of Caelus as Meridian moves.",
-    fabricator: "The galley fabricator uses its own supply of ingredients. Choose a setting for the crew table.",
+    fabricator: "A recessed replicator draws from the ship’s supply of ingredients. Choose a setting for the crew table.",
     computer: "Meridian’s voice is focused in this suspended core. The light pulses as the ship answers.",
     lift: "The turbolift turns inside its shaft to line up with the selected deck.",
     directory: "A directory of the four decks served by this turbolift.",
@@ -40,23 +40,56 @@ function stationInfo(id: Station, assignments: Assignments) {
   return { name: names[key], description: descriptions[key] };
 }
 
-export function Inventory({ scene, initial, close, activate, assignments, changed }: {
-  scene: Scene; initial: Selection; close(): void; activate(id: Station): void;
+type Kit = ReturnType<Scene["kit"]>;
+function contents(kit: Kit) {
+  return [...kit.stations, ...kit.nearby.map(o => o.id)].join("/");
+}
+
+export function Inventory({ scene, selection, select, close, activate, assignments, changed }: {
+  scene: Scene; selection: Selection; select(next: Selection): void; close(): void; activate(id: Station): void;
   assignments: Assignments; changed(count: number): void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [selection, select] = useState<Selection>(initial);
-  const [message, setMessage] = useState("");
+  const panel = useRef<HTMLElement>(null);
+  const [feedback, setFeedback] = useState<{ target: Selection; text: string }>();
+  const message = feedback?.target === selection && feedback.text;
+  const [, refresh] = useState(0);
   const { travel } = useGame();
-  const kit = scene.kit();
   const station = typeof selection === "string" ? selection : null;
   const prop = typeof selection === "object" ? selection : null;
+  const container = prop?.storage ? prop.id : undefined;
+  const kit = scene.kit(container);
   const obj = prop ?? (station && stationInfo(station, assignments));
   const carried = kit.carried.some(o => o.id === prop?.id);
+  const reachable = prop ? carried || kit.nearby.some(o => o.id === prop.id) : !!station && scene.canUse(station);
+  const previous = contents(kit);
+
+  // The card lives alongside the viewport. Only redraw the list if its
+  // membership or order changes as the player or crew walk around.
+  const onFrame = useEffectEvent(() => {
+    const next = scene.kit();
+    if (container && !next.nearby.some(o => o.id === container)) return close();
+    if (contents(next) !== previous) refresh(i => i + 1);
+  });
+  useEffect(() => scene.observeKit(onFrame), [scene]);
+  useEffect(() => {
+    if (!container) return;
+    scene.setStorage(container, true);
+    return () => scene.setStorage(container, false);
+  }, [scene, container]);
+
+  const dismiss = useEffectEvent(close);
+  useEffect(() => {
+    panel.current?.scrollTo(0, 0);
+    if (!selection || container) return;
+    const timer = window.setInterval(() => {
+      if (!panel.current?.matches(":hover, :focus-within")) dismiss();
+    }, 12000);
+    return () => window.clearInterval(timer);
+  }, [selection, container, message]);
+
   function choose(next: Selection) {
-    setMessage("");
+    setFeedback(undefined);
     select(next);
-    dialog.current?.scrollTo(0, 0);
   }
   function act(action: Action) {
     if (!prop) return;
@@ -64,35 +97,54 @@ export function Inventory({ scene, initial, close, activate, assignments, change
     const next = scene.kit();
     changed(next.carried.length);
     if (!result) return close();
-    setMessage(result);
-    select([...next.carried, ...next.nearby].find(o => o.id === prop.id) ?? null);
+    const target = [...next.carried, ...next.nearby].find(o => o.id === prop.id) ?? null;
+    setFeedback({ target, text: result });
+    select(target);
   }
 
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  const row = (o: ObjectInfo) => <button key={o.id} title={"Examine " + o.name} className="item-row" onClick={() => choose(o)}>
+  function transfer(o: ObjectInfo, storing: boolean) {
+    if (!container || !scene.transfer(o.id, container)) return;
+    changed(scene.kit().carried.length);
+    setFeedback({ target: selection, text: storing ? o.name + " stored." : o.name + " returned to your inventory." });
+  }
+  const row = (o: ObjectInfo) => <button key={o.id} className="item-row" onClick={() => choose(o)}>
     <Icon name={o.item ? "bag" : o.seat !== undefined ? "seat" : "inspect"} />
     {o.name}<Icon name="arrow" />
   </button>;
-  return <dialog className="inventory" ref={dialog} aria-label={obj?.name ?? "Inventory"} onCancel={close}>
+  const storageList = (items: ObjectInfo[], storing: boolean) => <div className="item-list">
+    {items.map(o => <button key={o.id} className="item-row" onClick={() => transfer(o, storing)}>
+      <Icon name="bag" />{o.name}<strong>{storing ? "Store" : "Take"}</strong>
+    </button>)}
+    {!items.length && <p>{storing ? "You’re carrying nothing." : "Empty"}</p>}
+  </div>;
+
+  return <aside className={"inventory" + (obj && !container ? " item-popup" : "")}
+    ref={panel} aria-label={obj?.name ?? "Inventory"}>
     <div className="eyebrow">
-      {obj ? <button className="back" onClick={() => choose(null)}>‹ Inventory</button> : "Personal effects"}
-      <button aria-label="Close inventory" onClick={close}><Icon name="close" /></button>
+      {obj ? <button className="back" aria-label="Back to inventory" onClick={() => choose(null)}><Icon name="bag" /> Inventory</button> : "Personal effects"}
+      <button aria-label={container ? "Close storage" : "Close inventory"} onClick={close}><Icon name="close" /></button>
     </div>
-    <h2>{obj?.name ?? "Inventory"}</h2>
+    <h2 aria-live="polite">{obj?.name ?? "Inventory"}</h2>
     {message && <p className="item-note" role="status">{message}</p>}
-    {obj ? <>
+    {container ? <>
+      <div className="eyebrow">Stored here</div>
+      {storageList(kit.stored, false)}
+      <div className="eyebrow">Carrying</div>
+      {storageList(kit.carried, true)}
+    </> : obj ? <>
       <p>{obj.description}</p>
-      <div className="item-actions">
-        {station && <button className="primary" onClick={() => { close(); activate(station); }}>Use</button>}
-        {prop?.action && <button className="primary" onClick={() => { close(); travel.interact(prop.action!); }}>Use</button>}
-        {prop?.seat !== undefined && <button className="primary" onClick={() => act("sit")}><Icon name="seat" />Sit down</button>}
+      {reachable ? <div className="item-actions">
+        {station && <button className="primary" onClick={() => activate(station)}>Use</button>}
+        {prop?.action && <button className="primary" onClick={() => {
+          if (scene.kit().nearby.some(p => p.id === prop.id)) travel.interact(prop.action!);
+        }}>Use</button>}
         {prop?.item && <>
           <button className="primary" onClick={() => act(carried ? "drop" : "take")}>
             <Icon name="bag" />{carried ? "Drop" : "Pick up"}
           </button>
           <button onClick={() => act("use")}>Use · {useLabels[prop.item]}</button>
         </>}
-      </div>
+      </div> : <small>Out of reach</small>}
     </> : <>
       <div className="item-list">{kit.carried.map(row)}</div>
       {!kit.carried.length && <p>You’re carrying nothing. Walk up to an object and click it to examine or pick it up.</p>}
@@ -105,5 +157,5 @@ export function Inventory({ scene, initial, close, activate, assignments, change
       </div>
       {!kit.nearby.length && !kit.stations.length && <p>Move closer to a seat, console or other object.</p>}
     </>}
-  </dialog>;
+  </aside>;
 }
