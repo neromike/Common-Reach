@@ -7,6 +7,7 @@ export const decks = {
   engineering: { label: "Engineering", tabs: { receiver: "Receiver", operations: "Operations" } },
   terminal: { label: "Terminal", tabs: { briefing: "Briefing", log: "Watch log", library: "Library", guide: "Manual", lounge: "Lounge" } },
   command: { label: "Command", tabs: { command: "Decision" } },
+  tactical: { label: "Tactical", tabs: { tactical: "Tactical" } },
 } as const;
 
 export type Deck = keyof typeof decks;

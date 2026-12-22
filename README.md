@@ -17,13 +17,22 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | --- | --- |
 | WASD or touch pad | Walk on the bridge |
 | Drag or arrow keys | Look around |
-| E or a console label | Open a nearby station |
+| E or a label | Use the nearest marked console, talk to Meridian or ride the lift |
+| F or the sliders beside a label | Assign an application to a workstation |
+| L or the lift icon | Turn toward the lift. Walk up to open the doors and step inside |
+| C or the glowing rings | Talk to Meridian |
 | R | Return to the starting viewpoint |
-| Dock or 1–5 | Bridge, Science, Engineering, Terminal, Command |
+| Dock or 1–6 | Bridge, Science, Engineering, Terminal, Command, Tactical |
 | Esc | Leave a station or pause |
 | Pause button | Save, resume or turn off the 3D bridge |
 
-Walking is optional. The entire investigation works through the dock in portrait or landscape, including when WebGL 2 is unavailable. The separate [orbital survey](survey.html) requires WebGL 2 and is available through the aft console, Terminal or Pause. Drag to orbit, scroll or pinch to zoom and use the chevrons to switch worlds.
+Each of the four desks can open **Science**, **Engineering**, **Command**, **Tactical**, **Operations**, **Terminal**, **Orbital survey** or the **Ship computer**. The screens update in place. This browser remembers the layout across watches. In Tactical, track the probe, change bearing, deploy the scout or ask for more time. Review the departure decision in Command.
+
+**Meridian** answers typed questions about the current watch using local, authored responses and the same readings you can see. Try “What did the latest scan show?” or “How much time do we have?” The rings light up as Meridian replies. Use the speaker to hear replies where supported. Voice input is optional and asks before starting the microphone for one question. Your browser may send audio to its speech service. Closing the computer clears the conversation.
+
+The aft lift takes you to the illustrated observation lounge on Deck 04. Press **E** inside or choose **Travel to lounge**. Return to the bridge to step back out of the cabin.
+
+Walking is optional. The entire investigation works through the dock in portrait or landscape, including when WebGL 2 is unavailable. The separate [orbital survey](survey.html) requires WebGL 2 and is available through Terminal, Pause or the aft right console in the default layout. Drag to orbit, scroll or pinch to zoom and use the chevrons to switch worlds.
 
 ## Saves and offline play
 
@@ -48,7 +57,7 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open the local URL 
 | [src/planets.ts](src/planets.ts) | Shared shaders and planet models used by the bridge and the standalone survey |
 | [tests](tests) | Headless domain tests, persistence, browser playthroughs, survey and offline checks |
 
-Keep the domain independent of browser, UI and renderer code. Both navigation paths open the same stations. Station components read a `View` and send a `Command` through the session. Only the simulation worker reads or changes the campaign. The renderer receives a small set of public readouts. The camera and UI selections are transient.
+Keep the domain independent of browser, UI and renderer code. Both navigation paths open the same stations. Station components read a `View` and send a `Command` through the session. Only the simulation worker reads or changes the campaign. The renderer receives a small set of public readouts. Camera pose and conversation history are transient. Workstation assignments are local preferences separate from campaign saves.
 
 Start with [the simulation guide](docs/simulation.md) for the fictional instrument equations, how to add a case and what needs save compatibility work. It contains case spoilers.
 

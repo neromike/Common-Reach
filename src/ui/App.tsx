@@ -9,6 +9,8 @@ import { Science } from "./Science";
 import { Engineering } from "./Engineering";
 import { Terminal } from "./Terminal";
 import { Command } from "./Command";
+import { Tactical } from "./Tactical";
+import { ComputerDialog } from "./ComputerDialog";
 import { Pause, Sound } from "./Controls";
 
 function graphicsPreference() {
@@ -33,6 +35,8 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
   const [unavailable, setUnavailable] = useState(false);
   const [page, go] = useState<Page>(graphics ? "bridge" : "briefing");
   const [paused, pause] = useState(false);
+  const [computer, setComputer] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [offline, setOffline] = useState(false);
   const [sound, setSound] = useState(false);
   const pane = useRef<HTMLElement>(null);
@@ -69,13 +73,18 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
 
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || paused) return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || paused || computer || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if (onBridge || !graphics) pause(true);
         else go("bridge");
         return;
       }
       if (e.target instanceof HTMLElement && e.target.closest("textarea, input, select")) return;
+      if (e.code === "KeyC") {
+        e.preventDefault();
+        setComputer(true);
+        return;
+      }
       const destination = deckList[Number(e.key) - 1];
       if (destination && (graphics || destination !== "bridge")) {
         go(Object.keys(decks[destination].tabs)[0] as Page);
@@ -83,17 +92,21 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [onBridge, graphics, paused]);
+  }, [onBridge, graphics, paused, computer]);
 
   return <GameProvider value={{ view, page, go, send: commit, pending, openSurvey }}>
     <div className={onBridge ? "ship walking" : "ship working"}>
-      {graphics && <div hidden={!onBridge}>
-        <Bridge active={onBridge && !paused && !hidden} onUnavailable={fallback} />
+      {graphics && <div hidden={!onBridge && !computer}>
+        <Bridge active={(onBridge || computer) && !paused && !hidden} onUnavailable={fallback}
+          focused={computer} speaking={speaking} onComputer={() => setComputer(true)} />
       </div>}
-      <header className="topbar">
+      <header className="topbar" hidden={computer}>
         <div className="brand"><img src="./meridian.svg" alt="" />Common Reach</div>
         <div className="location">Meridian <i /> {decks[deck].label}</div>
         <div className="ship-clock"><span>Watch {number(view.watch)}</span><Icon name="clock" />{view.time}</div>
+        <button className="call-computer" aria-label="Ship computer" title="Talk to Meridian (C)" onClick={() => setComputer(true)}>
+          <Icon name="computer" />
+        </button>
         <Sound enabled={sound} onChange={setSound} active={!paused && !hidden} />
         <button className="pause" title="Pause and save" aria-label="Pause" onClick={() => pause(true)}>
           <Icon name="pause" />
@@ -103,7 +116,7 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
         {error || snapshot.warning || "WebGL 2 is unavailable. All stations work in terminal mode."}
         {!snapshot.warning && <button aria-label="Dismiss" onClick={() => error ? session.dismiss() : setUnavailable(false)}><Icon name="close" /></button>}
       </div>}
-      <main hidden={onBridge} ref={pane} tabIndex={-1} aria-label={decks[deck].label}>
+      <main hidden={onBridge || computer} ref={pane} tabIndex={-1} aria-label={decks[deck].label}>
         <div className="workspace" key={view.watch}>
           <div className="heading">
             <h1><Icon name={deck} />{decks[deck].label}</h1>
@@ -119,10 +132,11 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
           <div hidden={deck !== "science"}><Science /></div>
           {deck === "engineering" && <Engineering />}
           {deck === "terminal" && <Terminal />}
+          {deck === "tactical" && <Tactical />}
           {deck === "command" && <Command />}
         </div>
       </main>
-      <nav className="dock" aria-label="Stations">
+      <nav hidden={computer} className="dock" aria-label="Stations">
         {deckList.map((key, i) => (key !== "bridge" || graphics) &&
           <button key={key} aria-current={deck === key ? "page" : undefined}
             title={decks[key].label + " (" + (i + 1) + ")"}
@@ -130,6 +144,8 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
             <Icon name={key} /><span>{decks[key].label}</span>
           </button>)}
       </nav>
+      {computer && <ComputerDialog graphics={graphics} suspended={paused || hidden} speaking={speaking}
+        onSpeaking={setSpeaking} onClose={() => { setComputer(false); setSpeaking(false); }} />}
       {paused && <Pause snapshot={snapshot} graphics={graphics} toggleGraphics={toggleGraphics}
         error={error} offline={offline} resume={() => pause(false)} save={() => commit()} />}
     </div>

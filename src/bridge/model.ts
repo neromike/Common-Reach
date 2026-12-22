@@ -8,6 +8,7 @@ export function texture(width: number, height: number, draw: (ctx: CanvasRenderi
   canvas.height = height;
   draw(canvas.getContext("2d")!);
   const map = new T.CanvasTexture(canvas);
+  map.anisotropy = 4;
   map.colorSpace = T.SRGBColorSpace;
   return map;
 }
@@ -34,7 +35,7 @@ export function decal(parent: T.Object3D, map: T.Texture, x: number, y: number,
 // into two draw calls. Textures and interactive anchors remain independent.
 export class Model {
   readonly root = new T.Group();
-  private hull = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x3e4c5e, shininess: 48 });
+  private hull = new T.MeshLambertMaterial({ vertexColors: true });
   private luminous = new T.MeshBasicMaterial({ vertexColors: true });
   private glow = texture(128, 128, (c) => {
     const gradient = c.createRadialGradient(64, 64, 0, 64, 64, 64);

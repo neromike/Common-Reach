@@ -23,7 +23,8 @@ function starfield() {
         const cloud = layer(x / 62, y / 62) * 0.52 + layer(x / 21, y / 21) * 0.25
           + layer(x / 8, y / 8) * 0.13 + layer(x / 3, y / 3) * 0.07 + 0.03 * rand();
         const band = Math.sin(Math.PI * x / 256) * 51 + 92;
-        const v = Math.exp(-(((y - band) / 54) ** 2)) * cloud ** 2;
+        const edge = Math.min(x, dust.width - x - 1, y, dust.height - y - 1);
+        const v = Math.exp(-(((y - band) / 54) ** 2)) * cloud ** 2 * T.MathUtils.smoothstep(edge, 0, 54);
         dust.data[i] = 3 + 39 * v;
         dust.data[i + 1] = 8 + 91 * v;
         dust.data[i + 2] = 21 + 116 * v;
@@ -94,14 +95,14 @@ export function createOrbit(invalidate: () => void) {
   const sky = new T.Group();
   const planets = createPlanets(invalidate);
   const { system, moon } = planets;
-  system.scale.setScalar(76);
-  system.position.set(22, 30, -336);
-  system.rotation.set(0.295, 0, 0.32, "ZXY");
-  moon.scale.setScalar(12);
-  moon.position.set(166, -10, -420);
+  system.scale.setScalar(55);
+  system.position.set(66, 35, -336);
+  system.rotation.set(0.295, 0, -0.32, "ZXY");
+  moon.scale.setScalar(10);
+  moon.position.set(-194, 2, -420);
   const station = installation();
-  station.position.set(-32, 6.5, -86);
-  station.scale.setScalar(1.97);
+  station.position.set(-23, 7, -86);
+  station.scale.setScalar(1.5);
   const halo = new T.Sprite(new T.SpriteMaterial({
     transparent: true, blending: T.AdditiveBlending, depthWrite: false,
     map: texture(256, 256, (c) => {
@@ -114,7 +115,7 @@ export function createOrbit(invalidate: () => void) {
     }),
   }));
   halo.position.copy(system.position);
-  halo.scale.set(284, 284, 1);
+  halo.scale.set(224, 224, 1);
   sky.add(starfield(), system, moon, station, halo);
   return {
     sky,

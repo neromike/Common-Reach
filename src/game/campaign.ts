@@ -93,6 +93,7 @@ export function project(state: Campaign): View {
   const { watch, heat, isolated, offset, evidence, hypothesis, note, events, outcome, archive } = state;
   return {
     watch, time: clock(state.elapsed), title: scenario(watch).title,
+    departure: { slot: clock(slot(state)), remaining: Math.max(0, untilDeparture) },
     briefing: briefing(state), objective: outcome ? "Review the debrief or start another watch." : analysis.objective,
     heat, isolated, offset,
     scans: scanPlans(state).map(scan => preview(scan, scan.duration)),

@@ -1,0 +1,17 @@
+.approach-plot {
+  width: 100%;
+  border: var(--border);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 19% 69%, #264255, #0a1d2c 55%, #07121d);
+  color: #c1d7df;
+  fill: currentColor;
+  font: 400 16px var(--mono);
+}
+.probe-peaks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.probe-peaks div + div { border-left: var(--border); padding-left: 16px; }
+.probe-peaks h3 { margin-block: 3px; }
+@media (max-width: 480px) {
+  .approach-plot { font-size: 19px; }
+  .probe-peaks small { font-size: .72rem; }
+  .probe-peaks h3 { font-size: .96rem; }
+}

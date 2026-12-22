@@ -33,6 +33,8 @@
   left: var(--edge);
   width: min(365px, 34vw);
 }
+canvas.close-up + div .assignment { display: none; }
+canvas.close-up + div .vignette { background: linear-gradient(#020912bd, transparent 16%, transparent 78%, #02071291); }
 .beacon {
   width: 8px;
   height: 8px;
@@ -50,19 +52,23 @@
 .brief-link { color: var(--amber); font-size: .92rem; text-shadow: inherit; }
 .brief-link .icon { width: 17px; }
 .marker {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
   position: absolute;
   left: 0;
   top: 0;
   flex-direction: column;
   gap: 0;
   color: white;
+  transform: translate3d(var(--x), var(--y), 0) translate(-50%, -100%);
   filter: drop-shadow(0 3px 10px #0007);
 }
 .marker span {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 14px;
+  pointer-events: auto;
+  transform: translateX(clamp(50% + 5px - var(--x), 0px, 100vw - var(--x) - 50% - 5px));
   font-size: .9rem;
   line-height: 1.3;
   background: #07141eec;
@@ -70,6 +76,12 @@
   border-radius: 8px;
   white-space: nowrap;
 }
+.marker button { padding: 0 13px; gap: 8px; border-radius: 7px; }
+.marker button + button { border-left: var(--border); padding: 0; border-radius: 0 7px 7px 0; }
+.marker button + button .icon { color: #c3d3db; }
+.marker button:hover { background: #ffffff13; }
+.marker.target-computer { flex-direction: column-reverse; margin-top: 65px; }
+.marker.target-computer i::after { top: -5px; }
 .marker .icon { color: var(--mint); width: 18px; height: 18px; }
 .marker i {
   width: 1px;
@@ -88,7 +100,7 @@
   background: #eaffff;
   box-shadow: 0 0 0 4px #71ffea45, 0 0 10px #51ffe8;
 }
-.marker:hover span, .marker:focus-visible span { border-color: var(--mint); background: #16313a; }
+.marker:hover span, .marker:focus-within span { border-color: var(--mint); background: #16313a; }
 kbd {
   display: inline-grid;
   place-items: center;
@@ -149,14 +161,26 @@ kbd {
   .assignment { width: min(290px, 83vw); top: calc(var(--top) + 12px); }
   .assignment h1 { margin: 7px 0 4px; }
   .assignment p { font-size: .86rem; }
-  .marker span { padding: 7px 11px; font-size: .79rem; }
+  .marker span { font-size: .79rem; }
   .vignette { background: linear-gradient(#020912ed, #02091270 23%, transparent 45%, transparent 68%, #020712ca); }
 }
 @media (max-height: 540px) {
   .assignment { top: var(--top); width: auto; }
   .assignment p, .assignment .eyebrow { display: none; }
+  .bridge-view:has(.target-aftLeft:not([hidden])) .assignment { display: none; }
   .assignment h1 { font-size: 1.1rem; margin: 4px 0 0; }
   .walk-hint { display: none; }
   .marker i { height: 10px; }
   .joystick { width: 80px; height: 80px; }
+}
+
+
+.configure .eyebrow { justify-content: space-between; }
+.configure .eyebrow button { background: none; border: none; padding: 0; color: var(--ink); }
+.app-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.app-grid button { padding: 10px; justify-content: start; font-size: .92rem; }
+.app-grid button[aria-pressed=true] { background: #16313a; border-color: var(--mint); color: var(--mint); }
+@media (max-width: 420px) {
+  .app-grid button { gap: 6px; font-size: .81rem; padding: 6px; }
+  .app-grid .icon { width: 17px; }
 }

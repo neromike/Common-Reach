@@ -84,10 +84,26 @@ test("compare traces, resume mid-watch, publish and revisit the record", async (
 
 test.describe("phone bridge", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("walk into the lift and use its panel on a narrow screen", async ({ page }) => {
+    const { button } = controls(page);
+    await page.goto("./");
+    await expect(button("Talk to Meridian")).toBeVisible({ timeout: 15000 });
+    await button("Face lift").tap();
+    await expect(button("Call lift")).toBeVisible();
+    const pad = (await page.locator(".joystick").boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const point = { x: pad.x + pad.width / 2, y: pad.y + 12 };
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await expect(button("Travel to lounge")).toBeInViewport({ timeout: 20000 });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await button("Travel to lounge").tap();
+    await expect(page.getByRole("heading", { name: "Morning over Caelus" })).toBeVisible({ timeout: 10000 });
+  });
+
   test("walk with the touch pad, open Science and continue in terminal mode", async ({ page }) => {
     const { button, clock, station } = controls(page);
     await page.goto("./");
-    const marker = button("Use Science console");
+    const marker = page.locator(".marker").filter({ has: button("Use Science console") });
     await expect(marker).toBeVisible();
     const initial = await marker.getAttribute("style");
     const pad = (await page.locator(".joystick").boundingBox())!;
@@ -98,7 +114,7 @@ test.describe("phone bridge", () => {
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await button("Recenter view").tap();
     await expect(marker).toHaveAttribute("style", initial!);
-    await marker.tap();
+    await button("Use Science console").tap();
     await button("Run scan").tap();
     await clock("08:02");
     await expect(page.locator(".result")).toBeInViewport();
@@ -132,6 +148,10 @@ test.describe("portrait terminal without WebGL", () => {
     const { button, station, clock } = controls(page);
     await expect(page.getByRole("alert")).toContainText("WebGL 2");
     await button("Dismiss").tap();
+    await button("Ship computer").tap();
+    await button("Where’s the lift?").tap();
+    await expect(page.getByRole("log")).toContainText("Deck 04");
+    await button("Close computer").tap();
     await button("Lounge").tap();
     await button("Breakfast with Imani").tap();
     await expect(page.getByRole("main")).toContainText("eclipse");

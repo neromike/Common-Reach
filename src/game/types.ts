@@ -65,6 +65,7 @@ export interface Report {
 export interface View {
   watch: number;
   time: string;
+  departure: { slot: string; remaining: number }; // Sable’s slot and whole minutes left
   title: string;
   briefing: string;
   objective: string;

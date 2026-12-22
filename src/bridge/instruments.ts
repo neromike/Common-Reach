@@ -1,7 +1,15 @@
 import * as T from "three";
 import { decal, group, Model, texture } from "./model";
+import { applications, type Assignments, type Place } from "./consoles";
+import { desk } from "./locations";
+import { cocoa, cream, oak, walnut } from "./interior";
 
 export interface Readouts {
+  assignments: Assignments;
+  slot: string;
+  remaining: number;
+  watch: number;
+  completed: boolean;
   trace: number[] | null;
   heat: number;
   isolated: boolean;
@@ -11,8 +19,10 @@ export interface Readouts {
 
 // Forward displays mirror public readings. All decisions and accessible
 // measurement details remain in the station UI.
-export function instrument(title: string, warm: boolean, aft = false) {
-  function draw(c: CanvasRenderingContext2D, data?: Readouts) {
+export function instrument(place: Place, aft = false) {
+  function draw(c: CanvasRenderingContext2D, data: Readouts) {
+    const app = data.assignments[place];
+    const warm = app === "engineering" || app === "terminal" || app === "command";
     const accent = warm ? "#ffb66d" : "#53fbe1";
     const secondary = warm ? "#ffdfb4" : "#9bdeff";
     const wall = c.createLinearGradient(0, 0, 0, 320);
@@ -26,35 +36,59 @@ export function instrument(title: string, warm: boolean, aft = false) {
     };
     c.fillStyle = accent;
     c.font = "bold 26px monospace";
-    c.fillText(title.toUpperCase(), 26, 38);
+    c.fillText(applications[app].toUpperCase(), 26, 38);
     c.font = "18px monospace";
-    c.fillText(data ? "MERIDIAN    //    " + data.time : "MERIDIAN    //    SYSTEMS", 728, 36);
+    c.fillText("MERIDIAN    //    " + data.time, 728, 36);
     line(24, 55, 978, 2, accent);
-    if (aft) {
+    if (app !== "science" && app !== "engineering") {
       c.shadowColor = accent;
       c.shadowBlur = 12;
       c.strokeStyle = secondary;
       c.lineWidth = 3;
       c.fillStyle = accent;
-      if (warm) {
-        c.strokeRect(371, 103, 282, 162);
+      if (app === "terminal") {
+        c.strokeRect(119, 103, 282, 162);
         c.beginPath();
-        c.moveTo(371, 103);
-        c.lineTo(512, 202);
-        c.lineTo(653, 103);
+        c.moveTo(119, 103);
+        c.lineTo(260, 202);
+        c.lineTo(401, 103);
         c.stroke();
+      } else if (app === "command" || app === "tactical" || app === "operations") {
+        for (let i = 1; i <= 3; i++) {
+          c.beginPath();
+          c.arc(257, 184, 32 * i, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.beginPath(); c.moveTo(90, 184); c.lineTo(424, 184); c.stroke();
+        c.save();
+        c.translate(257, 184);
+        c.rotate(data.offset ? -Math.PI / 6 : 0);
+        c.beginPath(); c.moveTo(85, 0); c.lineTo(109, -14); c.lineTo(109, 14); c.fill();
+        c.restore();
       } else {
         for (let i = 0; i < 3; i++) {
           c.beginPath();
-          c.ellipse(512, 184, 113 + 78 * i, 42 + 23 * i, -0.2, 0, 2 * Math.PI);
+          c.ellipse(260, 184, 104 + 35 * i, 35 + 22 * i, app === "computer" ? i * 1.05 : -0.2, 0, 2 * Math.PI);
           c.stroke();
         }
-        for (const [x, y, r] of [[512, 184, 34], [401, 206, 10], [701, 147, 17], [248, 237, 13]]) {
+        for (const [x, y, r] of [[260, 184, 29], [158, 205, 9], [392, 155, 12]]) {
           c.beginPath();
           c.arc(x, y, r, 0, 2 * Math.PI);
           c.fill();
         }
       }
+      const text = {
+        terminal: ["WATCH " + data.watch, "PERSONAL RECORDS"],
+        survey: ["CAELUS", "ORBITAL SURVEY"],
+        computer: ["MERIDIAN", "ASK THE SHIP"],
+        command: ["KEPLER STATION", data.completed ? "REPORT FILED" : "ADVISORY OPEN"],
+        tactical: ["SABLE  /  " + data.slot, data.completed ? "REPORT FILED" : data.remaining + " MIN LEFT"],
+        operations: ["HELM", data.offset ? "30° OFF AXIS" : "ON AXIS"],
+      }[app];
+      c.font = "bold 46px monospace";
+      c.fillText(text[0], 519, 173);
+      c.font = "26px monospace";
+      c.fillText(text[1], 519, 223);
       return;
     }
     if (!warm) {
@@ -75,7 +109,6 @@ export function instrument(title: string, warm: boolean, aft = false) {
       line(134 + Math.cos(a) * 104, 180 + Math.sin(a) * 104, 4, 4, accent);
     }
     if (warm) {
-      if (!data) return;
       c.beginPath();
       c.arc(136, 182, 92, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * data.heat / 100);
       c.strokeStyle = accent;
@@ -135,34 +168,41 @@ export function instrument(title: string, warm: boolean, aft = false) {
       line(827, y, 90 + 43 * Math.sin(i * 1.7), 10, i % 3 ? accent : secondary);
     }
   }
-  function paint(c: CanvasRenderingContext2D, data?: Readouts) {
-    c.save();
-    draw(c, data);
-    c.restore();
-  }
-  const map = texture(1024, 320, paint);
+  const map = texture(1024, aft ? 640 : 320, () => {});
   return {
     map,
     update(data: Readouts) {
-      paint(map.image.getContext("2d")!, data);
+      const c = map.image.getContext("2d")!;
+      c.save();
+      if (aft) {
+        c.fillStyle = "#10232c";
+        c.fillRect(0, 0, 1024, 640);
+        c.fillStyle = "#ffe8bc";
+        c.font = "42px monospace";
+        c.fillText("01   /   BRIDGE", 38, 90);
+        c.font = "28px monospace";
+        c.fillStyle = "#abcfca";
+        c.fillText("WATCH " + data.watch + "     •     " + (data.isolated ? "INDEPENDENT" : "SHARED") + " REFERENCE", 38, 572);
+        c.translate(0, 150);
+      }
+      draw(c, data);
+      c.restore();
       map.needsUpdate = true;
     },
   };
 }
-
-export const desk = { x: 1.38, z: -0.34, width: 1.66, depth: 0.92, angle: 0.29 };
 
 export function consoleDesk(m: Model, side: number) {
   const warm = side > 0;
   const accent = warm ? 0xffaa60 : 0x5ce2ed;
   const unit = group(m.root, side * desk.x, 0, desk.z);
   unit.rotation.y = -side * desk.angle;
-  const dark = 0x101a26, frame = 0x334455, enamel = 0xabb4bc;
+  const dark = cocoa, frame = walnut, enamel = cream;
   m.pool(unit, 0, 1, 0, 0.014, 0, 3.34, 2.73).rotation.x = -Math.PI / 2;
   m.pool(unit, accent, 0.27, 0, 0.016, 0.6, 1.92, 0.95).rotation.x = -Math.PI / 2;
   m.box(unit, dark, 0, 0.12, 0, 1.34, 0.24, 0.76, 0.065);
   m.box(unit, frame, 0, 0.41, -0.05, 1.08, 0.51, 0.54, 0.051);
-  m.box(unit, dark, 0, 0.79, 0, desk.width, 0.23, desk.depth, 0.08);
+  m.box(unit, oak, 0, 0.79, 0, desk.width, 0.23, desk.depth, 0.08);
   m.box(unit, enamel, 0, 0.88, 0, 1.64, 0.092, 0.92, 0.045);
   m.box(unit, dark, 0, 0.925, 0, 1.55, 0.036, 0.83, 0.018);
   m.box(unit, frame, 0, 0.943, 0.37, 1.51, 0.024, 0.078, 0.011);
@@ -184,8 +224,8 @@ export function consoleDesk(m: Model, side: number) {
   m.box(screen, frame, 0, 0, 0, 1.56, 0.515, 0.112, 0.046);
   m.box(screen, dark, 0, 0, 0.047, 1.55, 0.507, 0.061, 0.028);
   m.strip(screen, accent, 0, 0.248, 0.069, 0.27, 0.006, 0.007);
-  const face = instrument(warm ? "Engineering" : "Science", warm);
-  decal(screen, face.map, 0, 0, 0.079, 1.448, 0.438);
+  const face = instrument(warm ? "starboard" : "port");
+  const display = decal(screen, face.map, 0, 0, 0.079, 1.448, 0.438);
   m.pool(screen, accent, 0.11, 0, 0, 0.088, 2, 0.8);
   m.pool(unit, accent, 0.29, 0, 0.979, 0.033, 2.05, 0.65).rotation.x = -Math.PI / 2;
   for (let j = 0; j < 4; j++) {
@@ -201,5 +241,5 @@ export function consoleDesk(m: Model, side: number) {
     m.strip(unit, j === 1 ? 0xffcb88 : accent, x, 0.996, z - 0.028, 0.005, 0.003, 0.02);
     m.pool(unit, 0, 0.94, x, 0.946, z, 0.146, 0.16).rotation.x = -Math.PI / 2;
   }
-  return { anchor: group(screen, -side * 0.2, 0.208, 0.08), update: face.update };
+  return { display, anchor: group(screen, -side * 0.2, 0.208, 0.08), update: face.update };
 }
