@@ -287,7 +287,7 @@ export function lounge(m: Model): RoomPlan {
 
   const scope = place(m.root, 0, -2.29, 0.76, 0.89);
   telescope(m, scope);
-  mark(scope, "scope", "Observation telescope", "The glass is trained on Caelus. The mount compensates for Meridian’s motion.",
+  mark(scope, "scope", "Observation telescope", "The stabilized telescope keeps a record of the last survey of Caelus.",
     [0, 0.79, 0], [0.76, 1.58, 0.91], { action: "observe" });
 
   // One sofa, with an independent camera position on each cushion.

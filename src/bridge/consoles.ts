@@ -6,7 +6,7 @@ export type Place = keyof typeof places;
 export const positions = Object.keys(places) as Place[];
 
 export const applications = {
-  science: "Science", engineering: "Engineering", command: "Command", tactical: "Tactical",
+  navigation: "Navigation", science: "Science", engineering: "Engineering", command: "Command", tactical: "Tactical",
   operations: "Operations", terminal: "Terminal", survey: "Orbital survey", computer: "Ship computer",
 } as const;
 export type Application = keyof typeof applications;

@@ -11,9 +11,11 @@ import { cabinDoorZ } from "./residential";
 import { invite } from "./conversation";
 import { reach, type Inventory, sameArea, type Action, type ObjectInfo } from "./inventory";
 import { objectsOnDeck } from "./objects";
+import { Pilot, type NavView } from "../flight/pilot";
+import type { Flight } from "../flight/model";
 import { createOrbit } from "./orbit";
 
-export type Station = Place | Activity | "computer" | "lift" | "select" | "exit" | "directory";
+export type Station = Place | "navigation" | Activity | "computer" | "lift" | "select" | "exit" | "directory";
 export type Landmark = Station | "chair" | "cabin" | "wardrobe" | "dresser";
 export type Marker = { id: Station; x: number; y: number; near: boolean; distance: number };
 
@@ -30,7 +32,7 @@ function disposeMeshes(parent: T.Object3D) {
 }
 
 export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[], captain: boolean, seated: boolean, aimed?: ObjectInfo, inCabinRoom?: boolean) => void,
-  onUse: (id: Station | ObjectInfo) => void, initial: Room, inventory: Inventory, onRide: (room: Room, passenger: string) => void) {
+  onUse: (id: Station | ObjectInfo) => void, initial: Room, inventory: Inventory, onRide: (room: Room, passenger: string) => void, flight: Flight) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
@@ -38,6 +40,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   camera.rotation.order = "YXZ";
   // A separate lens for conversations preserves the player's exact pose.
   const portrait = camera.clone();
+  const bow = new T.PerspectiveCamera(64, 1, 0.025, 1000);
+  bow.position.set(0, 1.65, 0);
+  const pilot = new Pilot(flight);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let focused = false, speaking = false;
   const scene = new T.Scene();
@@ -237,11 +242,21 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     pending = 0;
     clearTimeout(idle);
     if (!active) return;
+    pilot.tick(time);
+    if (pilot.view) {
+      if (pilot.view === "helm") {
+        orbit.update("bridge", bow.position, reduced.matches ? 0 : time, flight);
+        renderer.render(scene, bow);
+        requestFrame();
+      } else idle = window.setTimeout(requestFrame, 66);
+      return;
+    }
+    room.updateHelm?.(flight);
     if (focused) {
       computer.animate(reduced.matches ? 0 : time, speaking);
-      orbit.update("bridge", portrait.position, reduced.matches ? 0 : time);
+      orbit.update("bridge", portrait.position, reduced.matches ? 0 : time, flight);
       renderer.render(scene, portrait);
-      if (!reduced.matches) requestFrame();
+      if (!reduced.matches || pilot.moving) requestFrame();
       return;
     }
     const { elevator } = room;
@@ -271,9 +286,10 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     if (previous) requestFrame();
     // Leave the upper part of the screen clear at reading distance.
     canvas.classList.toggle("close-up", atDoor(camera.position) ||
-      targets.some(t => t.position.distanceTo(camera.position) < 2.7));
+      targets.some(t => t.position.distanceTo(camera.position) < 2.7 &&
+        (t.id !== "navigation" || Math.sin(camera.rotation.y) > 0.7)));
     room.plan.animate?.(reduced.matches ? 0 : time);
-    orbit.update(room.id, camera.position, reduced.matches ? 0 : time);
+    orbit.update(room.id, camera.position, reduced.matches ? 0 : time, flight);
     renderer.render(scene, camera);
     if (liftState === "arrived" && destination) enter(destination);
     else {
@@ -283,7 +299,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     }
     // Animate the view at a lower idle rate. Input still requests an immediate frame.
     const crewDeck = room.id === "quarters" || room.id === "lounge";
-    if (!pending && (crewDeck || (!reduced.matches && !inCabin(camera.position)))) {
+    if (flight.mode === "approach") requestFrame();
+    if (!pending && (pilot.moving || crewDeck || (!reduced.matches && !inCabin(camera.position)))) {
       // Do not throttle a walk or pivot just because the player is still.
       const visible = local && sameArea(room.id, camera.position, local) &&
         crewScreen.set(local.x, 0.94, local.z).project(camera).z < 1 &&
@@ -294,6 +311,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   }
 
   function stop() {
+    pilot.clear();
     held.clear();
     taps.clear();
     input.set(0, 0);
@@ -310,6 +328,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(2700000 / (width * height))));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    bow.aspect = camera.aspect;
+    bow.updateProjectionMatrix();
     camera.fov = fieldOfView(camera.aspect);
     const compact = width <= height || width < 680;
     portrait.fov = compact ? 58 : 44;
@@ -349,7 +369,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   const events = new AbortController();
   const options = { signal: events.signal };
   window.addEventListener("keydown", (e) => {
-    if (!active || focused || conversationView || room.elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
+    if (!active || focused || pilot.view || conversationView || room.elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
     if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable]")) return;
     e.preventDefault();
     held.add(e.code);
@@ -360,7 +380,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   window.addEventListener("blur", () => { stop(); requestFrame(); }, options);
   document.addEventListener("visibilitychange", () => document.hidden ? stop() : requestFrame(), options);
   canvas.addEventListener("pointerdown", (e) => {
-    if (!active || focused || conversationView || room.elevator.traveling || drag || e.button !== 0) return;
+    if (!active || focused || pilot.view || conversationView || room.elevator.traveling || drag || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     canvas.style.cursor = "";
@@ -392,6 +412,15 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   observer.observe(canvas);
   resize();
   return {
+    pilot,
+    get atHelm() { return objects.atHelm; },
+    setNavigation(view: NavView | null) {
+      stop();
+      pilot.view = view;
+      projection.visible = room.id === "bridge" && !view;
+      room.deck.visible = !view;
+      requestFrame();
+    },
     updateReadouts(data: Readouts) {
       readouts = data;
       room.plan.update?.(data);
@@ -531,12 +560,13 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       requestFrame();
     },
     move(x: number, forward: number) {
-      if (!active || focused || conversationView || room.elevator.traveling) return;
+      if (!active || focused || pilot.view || conversationView || room.elevator.traveling) return;
       input.set(x, forward);
       requestFrame();
     },
     reset,
     dispose() {
+      pilot.clear();
       active = false;
       stop();
       observer.disconnect();

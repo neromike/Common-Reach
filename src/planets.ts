@@ -119,6 +119,7 @@ export function createPlanets(invalidate: () => void) {
   return {
     system,
     globe,
+    rings,
     sun,
     moon,
     select(index: number) {

@@ -450,3 +450,66 @@ test("talk to Imani in the hall and let her take both passengers to the lounge",
   await button(page, "Step out").click();
   await expect(page.getByRole("group", { name: "Inventory slots" })).toBeVisible();
 });
+
+
+test("plot a jump from Navigation, enter orbit and take the manual helm from the chair", async ({ page }) => {
+  await start(page);
+  await face(page, "Navigation");
+  await button(page, "Navigation console").click();
+  const nav = page.getByRole("dialog", { name: "Navigation" });
+  await button(page, "Zoom out to sector").click();
+  await button(page, "Select Aster system").click();
+  await button(page, "Zoom in to Aster").click();
+  await button(page, "Select Haven").click();
+  await button(page, "Plot course").click();
+  await expect(nav.locator(".sm-course")).toBeVisible();
+  await expect(nav).toContainText("Aster · Haven");
+  await button(page, "Engage jump drive").click();
+  await expect(nav.getByRole("heading", { name: "Aster system" })).toBeVisible({ timeout: 15000 });
+  await expect(nav).toContainText("In orbit", { timeout: 25000 });
+  await page.keyboard.press("Escape");
+  await face(page, "Captain’s chair");
+  await button(page, "Sit on Captain’s chair").click();
+  await button(page, "Manual helm").click();
+  await expect(nav).toContainText("In orbit · Haven");
+  await page.keyboard.down("w");
+  try { await expect(button(page, "Brake")).toBeVisible(); }
+  finally { await page.keyboard.up("w"); }
+  await page.keyboard.press("Space");
+  await expect(nav).toContainText("Holding position");
+  const coords = nav.getByLabel("Ship coordinates");
+  const stopped = await coords.textContent();
+  await page.keyboard.down("e");
+  try { await expect(coords).not.toHaveText(stopped!); }
+  finally { await page.keyboard.up("e"); }
+  await page.keyboard.press("Space");
+  await expect(nav).toContainText("Holding position");
+  const saved = await coords.textContent();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Stand up")).toBeVisible();
+  await page.reload();
+  await button(page, "Navigation").click({ timeout: 20000 });
+  await expect(nav.getByLabel("Ship coordinates")).toHaveText(saved!);
+  await expect(nav).toContainText("Aster system");
+  await expect(page.locator(".ship-clock")).toContainText("08:00");
+});
+
+test("tap a local waypoint, then dock and undock on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await page.keyboard.press("n");
+  const nav = page.getByRole("dialog", { name: "Navigation" });
+  await nav.locator(".star-map").click({ position: { x: 80, y: 50 } });
+  await expect(nav.getByRole("heading", { name: "Waypoint" })).toBeVisible();
+  await button(page, "Select Kepler Station").click();
+  await button(page, "Plot course").click();
+  await expect(nav.locator(".sm-course")).toBeVisible();
+  await button(page, "Engage thrusters").click();
+  await button(page, "Manual helm").click();
+  await expect(nav).toContainText("Docked · Kepler Station", { timeout: 20000 });
+  await button(page, "Undock").click();
+  await expect(button(page, "Dock at Kepler Station")).toBeVisible();
+  await button(page, "Yaw left").click();
+  await expect(nav).toContainText("Thrusters");
+  await expect(nav.evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
+});

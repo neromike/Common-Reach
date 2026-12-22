@@ -1,17 +1,15 @@
 import * as T from "three";
-import { createPlanets } from "../planets";
-import { lift } from "./locations";
+import { createPlanets, worlds } from "../planets";
+import type { Body, Flight } from "../flight/model";
 import { group, Model, texture } from "./model";
-import { rooms, type Room } from "./room";
+import type { Room } from "./room";
 
 const radians = Math.PI / 180;
 const up = new T.Vector3(0, 1, 0);
 // Bearings clockwise from the bow. Each deck radiates from one lift shaft.
 // The adjoining captain's room already faces starboard in bridge coordinates.
 const bearing: Record<Room, number> = { bridge: 0, workroom: -143, quarters: 84, lounge: -5 };
-function sightline(azimuth: number, elevation: number) {
-  return new T.Vector3().setFromSphericalCoords(1, (90 - elevation) * radians, (180 - azimuth) * radians);
-}
+type Maps = ReturnType<typeof createPlanets>;
 
 function seeded(seed: number) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -94,21 +92,51 @@ function starfield() {
 
 // The disc has its own depth and silhouette. Add a soft crown and short
 // streamers on a plane perpendicular to the distant star's direction.
-function sunlight(direction: T.Vector3) {
+function sunlight(maps: Maps) {
   const star = new T.Group();
-  star.position.copy(direction).multiplyScalar(650);
-  star.lookAt(0, 0, 0);
-  star.add(new T.Mesh(new T.SphereGeometry(21, 40, 24), new T.MeshBasicMaterial({ color: 0xfffadc })));
+  const tint = new T.Color();
+  const disc = new T.Mesh(maps.globe.geometry, new T.ShaderMaterial({
+    uniforms: { tint: { value: tint }, noise: { value: maps.moon.material.map } },
+    vertexShader: `
+      varying vec2 coord;
+      varying vec3 n, eye;
+      void main() {
+        coord = uv;
+        n = normalMatrix * normal;
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        eye = -p.xyz;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec2 coord;
+      varying vec3 n, eye;
+      uniform sampler2D noise;
+      uniform vec3 tint;
+      void main() {
+        float mu = max(0., dot(normalize(n), normalize(eye)));
+        float field = texture2D(noise, coord).r;
+        // Distort the small convection cells with the large-scale field.
+        vec2 flow = coord * 6. + field * .24;
+        float grain = texture2D(noise, abs(fract(flow) * 2. - 1.)).r;
+        float heat = smoothstep(.15, .85, field * .38 + grain * .62);
+        vec3 color = mix(tint * tint, tint, .26 + .74 * heat);
+        color = mix(color, vec3(1.), .45 * heat);
+        color *= (.72 + .63 * pow(mu, .48)) * (.76 + .5 * heat);
+        gl_FragColor = vec4(color, 1.);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  star.add(disc);
   const corona = texture(768, 768, c => {
     c.translate(384, 384);
     const glow = c.createRadialGradient(0, 0, 40, 0, 0, 384);
-    for (const [d, color] of [[0, "#ffffed"], [0.04, "#fff6c3ec"], [0.09, "#ffcb72ac"],
-      [0.22, "#ff944c58"], [0.46, "#de63352c"], [1, "#f9845000"]] as const) glow.addColorStop(d, color);
+    for (const [d, color] of [[0, "#fff"], [0.015, "#ffffff6e"], [0.06, "#ffffff32"],
+      [0.16, "#ffffff13"], [0.4, "#ffffff08"], [1, "#ffffff00"]] as const) glow.addColorStop(d, color);
     c.fillStyle = glow;
     c.fillRect(-384, -384, 768, 768);
     c.globalCompositeOperation = "lighter";
     const ray = c.createLinearGradient(39, 0, 278, 0);
-    ray.addColorStop(0, "#ffe9bd18"); ray.addColorStop(1, "#ffa16900");
+    ray.addColorStop(0, "#ffffff0b"); ray.addColorStop(1, "#ffffff00");
     c.fillStyle = ray;
     const rand = seeded(397);
     for (let i = 0; i < 672; i++) {
@@ -119,15 +147,28 @@ function sunlight(direction: T.Vector3) {
       c.restore();
     }
   });
-  const halo = new T.Mesh(new T.PlaneGeometry(324, 324),
+  const halo = new T.Mesh(new T.PlaneGeometry(19.2, 19.2),
     new T.MeshBasicMaterial({ map: corona, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
   star.add(halo);
-  return { star, halo };
+  const face = new T.Vector3(0, 0, 1), eye = new T.Vector3();
+  return {
+    root: star,
+    update(body: Body, time: number, distance: number) {
+      tint.set(body.color);
+      disc.rotation.y = time * .01;
+      halo.material.color.copy(tint);
+      halo.quaternion.setFromUnitVectors(face, eye.copy(star.position).negate().normalize());
+      // The tangent to a sphere under a close approach lies in front of
+      // its equator. Keep the corona's inner edge on that apparent limb.
+      halo.scale.setScalar(1 / Math.sqrt(Math.max(.01, 1 - (body.radius / distance) ** 2)));
+    },
+  };
 }
 
 function installation() {
   const model = new Model();
   const body = group(model.root, 0, 0, 0);
+  body.scale.setScalar(1 / 3.65);
   const shell = 0xd5d0bd, frame = 0x293344;
   const drum = (y: number, radius: number, length: number, color: number) =>
     model.part(body, color, 0, y, 0, new T.CylinderGeometry(radius, radius, length, 32));
@@ -139,113 +180,258 @@ function installation() {
   drum(-1.32, 0.35, 0.6, shell);
   drum(1.53, 0.32, 0.74, shell);
   drum(2.56, 0.04, 1.42, shell);
+  for (let i = 0; i < 6; i++) drum(1.29 + i * .09, .33, .03, frame);
   model.strip(body, 0xff9058, 0, 3.26, 0, 0.08, 0.11, 0.08);
+  // Berthing arms, lamp strips and approach lights around the lower hub.
+  for (let i = 0; i < 6; i++) {
+    const arm = group(body, 0, -1.32, 0);
+    arm.rotation.y = Math.PI * i / 3;
+    model.box(arm, frame, 0, 0, .49, .19, .17, .38);
+    model.box(arm, shell, 0, 0, .7, .36, .3, .27, .04);
+    model.box(arm, frame, 0, 0, .84, .23, .21, .03);
+    model.strip(arm, 0x7bffe2, 0, .123, .84, .2, .02, .02);
+    model.strip(arm, 0xffb269, 0, -.12, .84, .1, .018, .02);
+  }
   for (let i = 0; i < 24; i++) {
     const section = group(body, 0, 0, 0);
     section.rotation.y = i * Math.PI / 12;
     model.strip(section, 0xffeebe, 0, 0.26, 1.47, 0.17, 0.055, 0.04);
-    if (i % 4 === 0) model.box(section, frame, 0, 0.43, 0.97, 0.14, 0.15, 1);
+    if (i % 4 === 0) {
+      model.box(section, frame, 0, 0.43, 0.97, 0.14, 0.15, 1);
+      model.box(section, frame, 0, 0.09, 0.97, 0.14, 0.15, 1);
+      model.strip(section, 0xa0f5ff, 0, 0, 1.17, .026, .02, .41);
+    }
+    if (i % 2 === 0) model.box(section, shell, 0, 0.44, 1.29, 0.27, 0.12, 0.24, .02);
   }
   model.box(body, shell, 0, -0.56, 0, 6.6, 0.09, 0.09);
   for (const s of [-1, 1]) {
     model.box(body, frame, s * 2.43, -0.56, 0, 1.6, 2.35, 0.055);
+    // The rear of each solar wing carries a central bus and paired braces.
+    model.box(body, shell, s * 2.43, -.56, -.06, 1.57, .053, .05);
+    model.box(body, 0x919baf, s * 2.43, -.56, -.06, .06, 2.34, .048);
+    for (const sign of [-1, 1]) {
+      const brace = group(body, s * 2.05, -.56 + sign * .55, -.06);
+      brace.rotation.z = -.56 * s * sign;
+      model.box(brace, 0x919baf, 0, 0, 0, .047, 1.31, .054);
+    }
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 6; j++) {
-        model.box(body, 0x527ab1, s * (1.93 + i * 0.5), 0.43 - j * 0.395, 0.03, 0.46, 0.34, 0.024);
+        const x = s * (1.93 + i * .5), y = .43 - j * .395;
+        model.box(body, 0x527ab1, x, y, .03, .46, .34, .024);
+        model.box(body, 0x91aaca, x, y, .046, .45, .013, .009);
       }
     }
     model.strip(body, 0x93eeff, s * 3.24, -0.56, 0, 0.055, 0.12, 0.08);
     model.box(body, shell, s * 0.42, -0.88, 0, 0.32, 0.55, 0.4);
   }
-  return model.bake();
+  const root = model.bake();
+  root.rotation.set(0.26, 0.28, -0.22, "ZXY");
+  // Keep bridge lamps and the cabin dimmer out of the station's lighting.
+  const sun = new T.Vector3();
+  for (const mesh of root.children) {
+    if (!(mesh instanceof T.Mesh && mesh.material instanceof T.MeshLambertMaterial)) continue;
+    mesh.material.dispose();
+    mesh.material = new T.ShaderMaterial({
+      vertexColors: true,
+      uniforms: { sun: { value: sun } },
+      vertexShader: `
+        uniform vec3 sun;
+        varying vec3 paint;
+        void main() {
+          vec3 n = normalize(mat3(modelMatrix) * normal);
+          paint = color * (vec3(.18, .22, .32) + 1.17 * max(0., dot(n, sun)));
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `
+        varying vec3 paint;
+        void main() {
+          gl_FragColor = vec4(paint, 1.);
+          #include <colorspace_fragment>
+        }`,
+    });
+  }
+  return { root, sun };
 }
 
-// The moon and Caelus share the same sun, independent of the lights inside
-// each room. Reuse the survey sphere and relief map without changing its view.
-function lunarSurface(stone: T.Texture | null, sun: T.Vector3) {
-  return new T.ShaderMaterial({
-    uniforms: { stone: { value: stone }, sun: { value: sun } },
+// The sphere, relief textures, colour ramps and ring shadows are shared with
+// orbital survey. Each world needs its own sunlight direction and spin.
+function planet(maps: Maps, body: Body, primary: Body) {
+  const root = new T.Group();
+  const rock = body.surface === "rock";
+  const daylight = primary.position.clone().sub(body.position).normalize();
+  const sun = new T.Vector3();
+  const ringAxis = new T.Vector3();
+  const color = new T.Color(body.color);
+  const survey = worlds.find(w => w.name === body.name);
+  const palette = survey ? survey.colors.map(c => new T.Color(c)) :
+    [color.clone().multiplyScalar(.12), color, color.clone().lerp(new T.Color(0xfff0e6), .76)];
+  const ground = new T.ShaderMaterial({
+    uniforms: {
+      terrain: { value: rock ? maps.moon.material.map : maps.globe.material.uniforms.terrain.value },
+      sun: { value: sun }, palette: { value: palette }, rock: { value: rock },
+      ringAxis: { value: ringAxis },
+      haze: { value: body.kind === "moon" ? 0 : 1 },
+    },
     vertexShader: `
       varying vec2 coord;
-      varying vec3 surface;
+      varying vec3 surface, eye;
       void main() {
         coord = uv;
         surface = mat3(modelMatrix) * normal;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        eye = -p.xyz;
+        gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       varying vec2 coord;
-      varying vec3 surface;
-      uniform sampler2D stone;
-      uniform vec3 sun;
+      varying vec3 surface, eye;
+      uniform sampler2D terrain;
+      uniform vec3 sun, palette[3], ringAxis;
+      uniform bool rock;
+      uniform float haze;
       void main() {
-        float h = texture2D(stone, coord).r;
-        vec3 p = normalize(surface) * (1. + .005 * h);
-        vec3 n = normalize(cross(dFdx(p), dFdy(p)));
-        float diffuse = max(0., dot(n,sun));
-        vec3 rock = mix(vec3(.11,.16,.24), vec3(.96,.87,.78), smoothstep(.13,.85,h));
-        gl_FragColor = vec4(rock * (.018 + diffuse) + vec3(.002,.005,.015), 1.);
+        float h = texture2D(terrain, coord).r;
+        vec3 n = normalize(surface);
+        float rim = 1. - clamp(dot(mat3(viewMatrix) * n, normalize(eye)), 0., 1.);
+        if (rock) {
+          vec3 p = n * (1. + .0025 * h);
+          n = normalize(cross(dFdx(p), dFdy(p)));
+        }
+        float diffuse = max(0., dot(n, sun));
+        // Find where a ray toward the star meets the ring plane.
+        float angle = dot(sun, ringAxis);
+        if (abs(angle) > .001) {
+          float along = -dot(n, ringAxis) / angle;
+          float r = length(n + sun * along);
+          float shadow = smoothstep(1.24, 1.41, r) * (1. - smoothstep(1.84, 1.96, r));
+          if (along > 0. && abs(r - 1.705) > .024) diffuse *= 1. - .66 * shadow;
+        }
+        vec3 base = mix(palette[0], palette[1], smoothstep(.15, .56, h));
+        base = mix(base, palette[2], smoothstep(.53, .84, h));
+        vec3 color = base * (.017 + 1.28 * pow(diffuse, .65)) + vec3(.002,.006,.015);
+        color += mix(palette[1], vec3(1.), .42) * pow(rim, 4.) * (.08 + diffuse) * haze;
+        gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`,
   });
+  const globe = new T.Mesh(maps.globe.geometry, ground);
+  root.add(globe);
+  root.rotation.set(body.surface === "ice" ? -.42 : .335, 0, -.188, "ZXY");
+  if (body.rings) {
+    const ring = maps.rings.clone();
+    ring.material = maps.rings.material.clone();
+    ring.material.uniforms.sun.value = sun;
+    root.add(ring);
+  }
+  // A translucent shell wraps the limb even if the ship approaches at an
+  // oblique angle. The glow falls away on the night side.
+  if (body.kind !== "moon") {
+    const shell = new T.Mesh(maps.globe.geometry, new T.ShaderMaterial({
+      side: T.BackSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+      uniforms: { sun: { value: sun }, tint: { value: color } },
+      vertexShader: `
+        varying vec3 n, eye;
+        void main() {
+          n = mat3(modelMatrix) * normal;
+          vec4 p = modelViewMatrix * vec4(position, 1.);
+          eye = -p.xyz;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        varying vec3 n, eye;
+        uniform vec3 tint, sun;
+        void main() {
+          vec3 normal = normalize(n);
+          float depth = -dot(mat3(viewMatrix) * normal, normalize(eye));
+          float light = .1 + .9 * max(0., dot(sun, normal));
+          gl_FragColor = vec4(tint, pow(clamp(depth * 3.5, 0., 1.), 4.) * .45 * light);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    shell.scale.setScalar(1.034);
+    root.add(shell);
+  }
+  return {
+    root,
+    update(time: number, orientation: T.Quaternion) {
+      sun.copy(daylight).applyQuaternion(orientation);
+      if (body.rings) ringAxis.copy(up).applyQuaternion(root.quaternion).applyQuaternion(orientation);
+      globe.rotation.y = body.radius % (Math.PI * 2) + time * (rock ? .006 : .013);
+    },
+    dispose() {
+      for (const child of root.children) if (child instanceof T.Mesh) child.material.dispose();
+    },
+  };
+}
+
+// Preserve the apparent diameter and direction of each body by compressing
+// its centre distance and radius together. The deck stays inside the nearest
+// permitted approach and the background beyond the most distant planet.
+function project(root: T.Group, body: Body, position: T.Vector3) {
+  const delta = root.position.subVectors(body.position, position);
+  const distance = Math.max(body.radius, delta.length());
+  const scale = 270 / distance + 470 / (distance + 1100);
+  delta.multiplyScalar(scale);
+  root.scale.setScalar(body.radius * scale);
+  return distance;
 }
 
 export function createOrbit(invalidate: () => void) {
   const sky = new T.Group();
-  const distant = group(sky, 0, 0, 0);
   const stars = starfield();
-  const direction = sightline(-116, 7);
-  const { star, halo } = sunlight(direction);
-  const planets = createPlanets(invalidate);
-  const { system, globe, sun } = planets;
-  system.position.copy(sightline(11, 4.25)).multiplyScalar(360);
-  system.scale.setScalar(44);
-  system.rotation.set(0.335, 0, -0.188, "ZXY");
-  const moon = new T.Mesh(planets.moon.geometry, lunarSurface(planets.moon.material.map, sun));
-  moon.scale.setScalar(38);
-  moon.position.copy(sightline(84, 4.4)).multiplyScalar(428);
-  const atmosphere = new T.Sprite(new T.SpriteMaterial({
-    transparent: true, blending: T.AdditiveBlending, depthWrite: false,
-    map: texture(256, 256, c => {
-      const glow = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-      glow.addColorStop(0.53, "#6ae1ff55");
-      glow.addColorStop(0.58, "#4ecbff24");
-      glow.addColorStop(1, "#358bff00");
-      c.fillStyle = glow;
-      c.fillRect(0, 0, 256, 256);
-    }),
-  }));
-  atmosphere.position.copy(system.position);
-  atmosphere.scale.set(168, 168, 1);
-  distant.add(nebula(), stars, system, moon, star, atmosphere);
-
+  const maps = createPlanets(invalidate);
+  const star = sunlight(maps);
   const station = installation();
-  station.scale.setScalar(1.62);
-  sky.add(station);
+  const local = new T.Group();
+  const rotation = new T.Quaternion();
+  sky.add(nebula(), stars, star.root, station.root, local);
+  let current: Flight["system"] | undefined;
+  let planets: { body: Body; view: ReturnType<typeof planet> }[] = [];
+
+  function clearWorlds() {
+    for (const { view } of planets) view.dispose();
+    planets = [];
+    local.clear();
+  }
+
   return {
     sky,
-    update(room: Room, position: T.Vector3, time: number) {
-      const t = time * 0.001, heading = bearing[room] * radians;
-      // The nearby station stays in metres relative to the shared shaft.
-      // Only astronomical distances are compressed and centred on the eye.
-      sky.rotation.y = heading;
-      sky.position.set(0, (Number(rooms[room].deck) - 1) * 5.8, lift.z + 1.45);
-      distant.position.copy(position).sub(sky.position).applyAxisAngle(up, -heading);
-      sun.copy(direction).applyAxisAngle(up, heading);
-      // Absolute visual time keeps different views in sync across lift trips.
-      // These slow, time-compressed rotations never advance a campaign turn.
-      globe.rotation.y = t * 0.013;
-      moon.rotation.set(0.18, t * 0.006, -0.16);
-      halo.rotation.z = t * 0.005;
-      station.position.set(-24 + 1.9 * Math.sin(t * 0.047), 9.2 + 1.2 * Math.sin(t * 0.064), -106 + Math.cos(t * 0.047));
-      station.rotation.set(0.26, 0.28 + 0.26 * Math.sin(t * 0.041), -0.22, "ZXY");
+    update(room: Room, position: T.Vector3, time: number, flight: Flight) {
+      const primary = flight.system.bodies[0];
+      const t = time * .001;
+      if (current !== flight.system) {
+        clearWorlds();
+        current = flight.system;
+        for (const body of current.bodies) {
+          if (body.kind !== "planet" && body.kind !== "moon") continue;
+          const view = planet(maps, body, primary);
+          local.add(view.root);
+          planets.push({ body, view });
+        }
+      }
+      // Reverse the hull's attitude, then rotate from the bow into the
+      // room's local frame. A player's head turn is already in the camera.
+      sky.position.copy(position);
+      rotation.setFromAxisAngle(up, bearing[room] * radians);
+      sky.quaternion.copy(flight.attitude).invert().premultiply(rotation);
+      star.update(primary, t, project(star.root, primary, flight.position));
+      const port = current.bodies.find(body => body.kind === "station");
+      station.root.visible = !!port;
+      if (port) {
+        project(station.root, port, flight.position);
+        station.sun.subVectors(primary.position, port.position).normalize().applyQuaternion(sky.quaternion);
+      }
+      for (const { body, view } of planets) {
+        project(view.root, body, flight.position);
+        view.update(t, sky.quaternion);
+      }
     },
     dispose() {
-      distant.remove(system, moon, stars);
+      clearWorlds();
+      sky.remove(stars);
       stars.geometry.dispose();
       stars.material.dispose();
-      moon.material.dispose();
-      planets.dispose();
+      maps.dispose();
     },
   };
 }

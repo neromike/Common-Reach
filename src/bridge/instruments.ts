@@ -81,6 +81,7 @@ export function instrument(place: Place, aft = false) {
       }
       const text = {
         terminal: ["WATCH " + data.watch, "PERSONAL RECORDS"],
+        navigation: ["NAVIGATION", "CHART  /  MANUAL HELM"],
         survey: ["CAELUS", "ORBITAL SURVEY"],
         computer: ["MERIDIAN", "ASK THE SHIP"],
         command: ["KEPLER STATION", data.completed ? "REPORT FILED" : "ADVISORY OPEN"],

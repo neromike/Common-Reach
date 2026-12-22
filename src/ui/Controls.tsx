@@ -67,7 +67,7 @@ export function Pause({ snapshot, graphics, toggleGraphics, offline, error, save
     <hr />
     <label className="switch"><input type="checkbox" checked={graphics} onChange={toggleGraphics} /> First-person bridge and ship</label>
     <p>{graphics
-      ? "Walk with WASD or the touch pad. Drag or use the arrows to look. Approach equipment and press E to use it. Click an object to examine it while walking. Click a seat to sit or a wardrobe or dresser in 03A to store items. Use 1–8 or tap a slot for item actions. The magnifier lists nearby objects. F configures the console within reach. On Deck 01, B faces the captain’s door. R faces the windows."
+      ? "Walk with WASD or the touch pad. Drag or use the arrows to look. Approach equipment and press E to use it. Click an object to examine it while walking. Click a seat to sit or a wardrobe or dresser in 03A to store items. Use 1–8 or tap a slot for item actions. The magnifier lists nearby objects. F configures the console within reach. On Deck 01, N opens Navigation by the helm or from the captain’s chair. B faces the captain’s door. R faces the windows."
       : "Use the station bar or keys 2–6 to change stations. C calls Meridian."}</p>
     <p>{graphics && "Press L to face the turbolift. Walk inside and tap a deck button or press 1–4. A crewmate can choose a destination too. "}M opens the directory. Esc closes a panel or pauses the watch.</p>
     {!graphics && <button className="link" onClick={openSurvey}><Icon name="survey" /> Orbital survey</button>}

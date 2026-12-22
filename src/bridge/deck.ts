@@ -12,6 +12,7 @@ import { lounge } from "./lounge";
 import type { Prop, Room, RoomPlan } from "./room";
 import { buildLift } from "./lift";
 import { desk, lift, walkArea, office } from "./locations";
+import { helmConsole } from "./helm";
 import { positions } from "./consoles";
 
 function wallStation(m: Model, aft: T.Group, side: number) {
@@ -58,6 +59,7 @@ export function buildRoom(id: Room) {
   const anchors = "anchors" in area ? area.anchors : [];
   const plan: RoomPlan = area;
   return {
+    updateHelm: "helm" in area ? area.helm : undefined,
     id, passage, deck: m.bake(), anchors, elevator, plan,
     collision: walkArea(id, plan.solids),
   };
@@ -74,11 +76,12 @@ function bridge(m: Model, aft: T.Group) {
   m.root.add(cabin);
   const starboard = ({ x, z }: { x: number; z: number }) => ({ x: office.x - z, z: office.z + x });
   const seat = commandChair(m);
+  const helm = helmConsole(m);
   const bridgeProps: Prop[] = [
     seat,
-    { id: "bridge-glass", name: "Forward viewport", description: "The armoured glass is a stack of clear ceramic layers. Beyond it Kepler Station drifts against the bright bands of Caelus.",
+    { id: "bridge-glass", name: "Forward viewport", description: "The armoured glass is a stack of clear ceramic layers. You can sight along the bow from here.",
       x: 0, y: 2.32, z: -6.32, width: 15.8, height: 3.22, depth: 0.15 },
-    { id: "bridge-port-glass", name: "Port viewport", description: "Between the window ribs you can see the pale border of a dust cloud. The system’s star is farther aft on this side.",
+    { id: "bridge-port-glass", name: "Port viewport", description: "This tall ceramic pane gives a clear view across the ship’s port side.",
       x: -7.95, y: 2.32, z: 1.8, width: 0.14, height: 3.2, depth: 16 },
     { id: "bridge-reader", name: "Duty scanner", item: "tool", description: "A portable field reader issued to the officer on watch. The little antenna picks up weak signals in each compartment.",
       x: desk.x + Math.cos(desk.angle) * 0.94, y: 0.969, z: desk.z + Math.sin(desk.angle) * 0.94,
@@ -94,12 +97,12 @@ function bridge(m: Model, aft: T.Group) {
   };
   const anchors = positions.map(id => ({ id, point: desks[id].anchor, display: desks[id].display }));
   return {
-    anchors,
+    anchors: [...anchors, helm.anchor], helm: helm.update,
     objects: [...bridgeProps, ...(study.objects ?? []).map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
       seat: o.seat === undefined ? undefined : o.seat + cabin.rotation.y,
     }))],
-    solids: [seat, ...boards.solids, ...study.solids.map(o => ({
+    solids: [seat, helm.solid, ...boards.solids, ...study.solids.map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
     }))],
     spots: [...boards.spots, ...study.spots.map(o => ({ ...o, ...starboard(o) }))],

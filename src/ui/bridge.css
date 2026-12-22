@@ -163,7 +163,10 @@ kbd {
   position: absolute; left: 4px; top: 2px; color: #e2f8fc;
   font: 500 .67rem var(--mono); text-shadow: 0 1px 3px #000;
 }
-.hotbar .slot svg { width: 72%; margin-top: 12%; filter: drop-shadow(0 2px 2px #08202f); }
+.hotbar .slot svg { width: 82%; margin: 10% 0 0 5%; filter: drop-shadow(0 2px 2px #05111d); }
+@media (max-width: 460px) {
+  .hotbar .slot svg { width: 78%; margin: 18% 0 0 7%; }
+}
 .hotbar .slot:disabled { opacity: 1; background: #132332a1; border-color: #b9daee26; cursor: default; }
 .hotbar .slot:disabled small { color: #9cb5c5; }
 .hotbar .slot[aria-pressed=true], .hotbar button:enabled:hover {

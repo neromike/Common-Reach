@@ -21,6 +21,7 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | Click or tap an object | Read a description while moving. Click once to sit or open a cabinet |
 | 1–8 or tap a slot | Select a carried item to examine, use or drop it. Press the same number again to close its card |
 | Magnifier | List nearby objects, including small gauges and people within reach |
+| N or Navigation | Open the chart in reach of the bridge helm or from the captain’s chair. Farther away, turn toward the helm |
 | M or Decks | Check the deck plan or turn toward a landmark on the current deck |
 | F or the sliders beside a label | Assign an application to the nearby workstation |
 | B or Captain’s room | Face the automatic doors between the bridge and the captain’s room. Walk forward to cross |
@@ -30,9 +31,31 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | Esc | Close a panel, return from a station to your room, or pause |
 | Pause button | Save, resume or turn off first-person mode |
 
-Each of the four desks can open **Science**, **Engineering**, **Command**, **Tactical**, **Operations**, **Terminal**, **Orbital survey** or the **Ship computer**. The screens update in place. This browser remembers the layout across watches. In Tactical, track the probe, change bearing, deploy the scout or ask for more time. Review the departure decision in Command.
+Each of the four desks can open **Science**, **Engineering**, **Navigation**, **Command**, **Tactical**, **Operations**, **Terminal**, **Orbital survey** or the **Ship computer**. The screens update in place. This browser remembers the layout across watches. In Tactical, track the probe, change bearing, deploy the scout or ask for more time. Review the departure decision in Command.
 
 **Meridian** answers typed questions about the current watch using local, authored responses and the same readings you can see. Try “What did the latest scan show?” or “How much time do we have?” The rings light up as Meridian replies. Use the speaker to hear replies where supported. Voice input is optional and asks before starting the microphone for one question. Your browser may send audio to its speech service. Closing the computer clears the conversation.
+
+## Fly Meridian
+
+**Navigation** is to port of the captain’s chair. From the starting viewpoint, press **N** or click **Navigation**. You can also sit in the chair and choose **Star chart** or **Manual helm**.
+
+Select a planet, moon, star or station, or click empty space to pin a waypoint at the ship’s current altitude. Choose **Plot course** to preview the path, then **Engage thrusters**. The pilot steers around protected bodies, enters orbit, docks at stations or holds at waypoints. **Abort course** stops the ship. For another system, zoom out with **− Sector** or the mouse wheel, choose a star, then zoom in to pick a destination. **Engage jump drive** takes you across the sector and switches to thrusters for the approach.
+
+The chart projects X and Z from above. The three coordinates are local to the system, in megametres (1 Mm = 1,000 km). Shapes and distances are compressed for play. The sector chart measures distances in light years. The manual helm shows a live forward view, the selected object’s bearing, heading, elevation and speed. Hold its buttons or use the keyboard.
+
+| Manual helm | Action |
+| --- | --- |
+| W / S | Ahead / astern |
+| A / D | Slide left / right |
+| Q / E | Descend / rise |
+| Arrow keys | Pitch and yaw |
+| Z / X | Roll left / right |
+| Shift / Space | Boost / brake |
+| Face target | Point the bow toward the tracked object |
+
+Movement takes over from local autopilot. Thrust eases off on release and slows near surfaces. **Orbit** and **Dock** become available at close range. **Esc** returns to the same spot on the bridge. Manual motion stops on exit. An engaged course or orbit continues while you walk around.
+
+Free flight runs separately from the Kepler watch, its tactical bearings and its clock. The telescope keeps an archived survey of Caelus. The ship saves its system, position, orientation, target and orbit or berth on this device. Reloading during a flight leaves the remaining course plotted for you to engage again.
 
 ## Explore Meridian
 
@@ -82,6 +105,7 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open the local URL 
 | [src/session](src/session) | Authoritative worker, serialized requests, versioned IndexedDB checkpoints and offline lifecycle |
 | [src/ui](src/ui) | React stations, navigation, chart, notebook, controls and browser lifecycle |
 | [src/bridge](src/bridge) | Three.js room builders, shared camera, lift, collision and projected interactions |
+| [src/flight](src/flight) | Star catalogue, ship pose, course planning, thruster integration, pilot input and local flight saves |
 | [src/planets.ts](src/planets.ts) | Shared shaders and planet models used by the bridge and the standalone survey |
 | [tests](tests) | Headless domain tests, persistence, browser playthroughs, survey and offline checks |
 
@@ -93,9 +117,9 @@ Keep the domain independent of browser, UI and renderer code. Both navigation pa
 
 [finishes.ts](src/bridge/finishes.ts) supplies the common palette, carpet and ceiling fixtures. The captain’s room is built in local coordinates and attached to the bridge in [deck.ts](src/bridge/deck.ts). Its furniture and interactions rotate with the room. The lift and the captain’s room use the same [sliding doors](src/bridge/doors.ts). Walking uses each door’s current opening to check clearance.
 
-[orbit.ts](src/bridge/orbit.ts) places the rooms around one lift shaft. The bridge faces the bow, Engineering looks aft to port toward the sun, quarters look to starboard at the moon and the lounge faces slightly to port with side windows. Planet rotation and station motion use visual time independently of the watch clock. Reduced motion holds the outside view still.
+[orbit.ts](src/bridge/orbit.ts) uses the ship’s position and inverse attitude from [the flight model](src/flight/model.ts) for every exterior view. The bridge faces the bow, Engineering looks aft to port, quarters look to starboard and the lounge faces slightly to port with side windows. Reduced motion freezes decorative animation. [physics.ts](src/flight/physics.ts) computes avoidance points and integrates six-axis motion. [StarMap.tsx](src/ui/StarMap.tsx) projects that same path. The ship’s local forward axis is −Z and up is +Y. Add systems and worlds to the catalogue to share them across the chart, pilot and renderer.
 
-To make an object interactive, add a uniquely named `Prop` to its room plan. Define its local bounds and description. Optional `seat`, `action` and `item` fields provide seated camera yaw, an equipment action or a portable model. [objects.ts](src/bridge/objects.ts) handles picking, seating and geometry. [inventory.ts](src/bridge/inventory.ts) stores only changed items in `meridian.inventory`, separate from campaign data. [portable.ts](src/bridge/portable.ts) builds each movable model at a bottom-centred origin. Cabinet shelves and moving drawers reuse these models, keyed by container ID. The [replicator](src/bridge/replicator.ts) displays the single inventory entry in its chamber. [Hotbar.tsx](src/ui/Hotbar.tsx) renders carried items by slot number.
+To make an object interactive, add a uniquely named `Prop` to its room plan. Define its local bounds and description. Optional `seat`, `action` and `item` fields provide seated camera yaw, an equipment action or a portable model. [objects.ts](src/bridge/objects.ts) handles picking, seating and geometry. [inventory.ts](src/bridge/inventory.ts) stores only changed items in `meridian.inventory`, separate from campaign data. [portable.ts](src/bridge/portable.ts) builds each movable model at a bottom-centred origin. Cabinet shelves and moving drawers reuse these models, keyed by container ID. The [replicator](src/bridge/replicator.ts) displays the single inventory entry in its chamber. [Hotbar.tsx](src/ui/Hotbar.tsx) renders carried items by slot number. After changing a portable model, run `node scripts/render-hotbar.mjs` with Playwright Chromium or `CHROMIUM_PATH` to refresh the transparent item renders.
 
 [cabins.ts](src/bridge/cabins.ts) builds the hallway and [residential.ts](src/bridge/residential.ts) defines its access rules. [routine.ts](src/bridge/routine.ts) supplies a temporary 64-second itinerary and handles shared lift rides. [path.ts](src/bridge/path.ts) turns guide points into curves for movement and drop clearance. [gait.ts](src/bridge/gait.ts) samples them to place footsteps and anticipate turns. [crew.ts](src/bridge/crew.ts) poses the joints around the planted boots. The [conversation handler](src/bridge/conversation.ts) lets a crewmate accept or decline before their movement clock pauses. A future goal selector can replace the route without changing the model or advancing the watch.
 

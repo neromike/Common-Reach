@@ -1,4 +1,5 @@
 const drawings = {
+  navigation: "M4 4 20 12 4 20 8 12Z M8 12h12M12 2v3m0 14v3",
   bag: "M8 5V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M4 9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h16M9 13v3",
   seat: "M5 12V5q0-2 2-2h10q2 0 2 2v7M4 17h16v-6h-3v3H7v-3H4zM6 17v4m12-4v4",
   inspect: "M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0zm-2 5 6 6",

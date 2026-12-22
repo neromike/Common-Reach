@@ -52,9 +52,12 @@ function analysis(view: View, question: string): Reply {
   return { text: `${theory.label} ${assessment[theory.status]}. ${theory.prediction}`, station: "hypotheses" };
 }
 
-export function answerComputer(view: View, input: string): Reply {
+export function answerComputer(view: View, input: string, location?: string): Reply {
   const q = input.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const latest = view.evidence.at(-1)!;
+  if (/\b(navigation|helm|pilot|thrusters?|jump drive|star chart|plot a course)\b/.test(q)) {
+    return { text: "Navigation is to port of the captain’s chair. Press N on the bridge to find the console, or sit in the chair. Choose a destination on the star chart or use the manual helm.", station: "directory" };
+  }
   if (/\b(captain|captains|office|ready room|study)\b/.test(q)) {
     return { text: "The captain’s room is to starboard on Deck 01. From the bridge entrance press B to face the doors and walk forward. The desk opens Command, and the archive holds our research library.", station: "directory" };
   }
@@ -105,7 +108,7 @@ export function answerComputer(view: View, input: string): Reply {
     return { text: `The receiver is on the ${current} clock. Active ranging draws ${active.power} kW. ` +
       (view.outcome ? "This watch has ended." : isolation.blocked ?? isolation.detail), station: "receiver" };
   }
-  if (/\b(reposition|bearing|angle|navigation|axis|helm|heading|operations|scout|drone|relay|station logs)\b/.test(q)) {
+  if (/\b(reposition|bearing|angle|axis|heading|operations|scout|drone|relay|station logs)\b/.test(q)) {
     const bearing = view.offset ? "30° off the approach axis" : "on the approach axis";
     return { text: `We’re ${bearing}. Operations handles changes of bearing, relay logs and scout deployments.`, station: "operations" };
   }
@@ -121,8 +124,8 @@ export function answerComputer(view: View, input: string): Reply {
   if (/\b(breakfast|lounge|food|eat|coffee|tea|quiet|rest|galley|hungry|relax)\b/.test(q)) {
     return { text: view.outcome ? "Tomas saved you a seat by the window." : view.lounge ?? "I can always tell when the toast is ready. Half the crew goes quiet at once. Imani often stops by the window in the lounge.", station: "lounge" };
   }
-  if (/\b(where are we|where am i|orbit|planet|caelus|rings|outside|view|window|moon)\b/.test(q)) {
-    return { text: "We’re in orbit around Caelus, near Kepler Station. Those rings look solid from here. I follow a different piece of ice every time we pass.", station: "lounge" };
+  if (/\b(where are we|where am i|coordinates|location|orbit|planet|caelus|rings|outside|view|window|moon)\b/.test(q)) {
+    return { text: location ?? "We’re near Kepler Station in the Helion system.", station: "lounge" };
   }
   if (/\b(where are you|find you|call you|orbs?|glow|astrolabe)\b/.test(q)) {
     return { text: "Look between the desks toward the forward window. When I speak, you’ll see the rings above the pedestal light up. Press C to call me." };

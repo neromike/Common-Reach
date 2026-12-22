@@ -115,6 +115,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
 
   return {
     rebuild,
+    get atHelm() { return seated?.seat.id === "bridge-chair"; },
     get seated() { return !!seated; },
     stand,
     kit(container?: string): Kit {

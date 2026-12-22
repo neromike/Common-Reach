@@ -1,3 +1,4 @@
+import { loadFlight } from "../flight/storage";
 import { useState } from "react";
 import { roomList, type Activity, type Meal, type Preferences, type Room } from "../bridge/room";
 import { carry, loadInventory, outputDish, replicate, saveInventory } from "../bridge/inventory";
@@ -21,6 +22,7 @@ function loadHome(): Home {
 // Room and domestic preferences are local to the device. Only the ordinary
 // station screens issue campaign commands, including breakfast with Imani.
 export function useTravel(go: (page: Page) => void, graphics: boolean) {
+  const [flight] = useState(loadFlight);
   const [items] = useState(loadInventory);
   const [revision, refresh] = useState(0);
   const [home, setHome] = useState(loadHome);
@@ -93,7 +95,7 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
     return true;
   }
 
-  return { items, revision, collect, ride, home, panel, browse, graphics, selectDeck, show, interact, serve, face, bearing };
+  return { flight, items, revision, collect, ride, home, panel, browse, graphics, selectDeck, show, interact, serve, face, bearing };
 }
 
 export type Travel = ReturnType<typeof useTravel>;

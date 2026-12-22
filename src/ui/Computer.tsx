@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { locationReport } from "../flight/physics";
 import { answerComputer, type Reply } from "../game/computer";
 import { Icon } from "./Icon";
 import { useGame } from "./navigation";
@@ -164,7 +165,7 @@ export function Computer(props: ComputerProps) {
   function ask(raw: string) {
     const question = raw.trim().slice(0, 240);
     if (!question || props.suspended || document.hidden) return;
-    const answer = answerComputer(view, question);
+    const answer = answerComputer(view, question, locationReport(travel.flight));
     setHistory(old => [...old.slice(-11), { id: old.at(-1)!.id + 1, question, answer }]);
     setDraft("");
     audio.respond(answer.text);

@@ -55,6 +55,7 @@ function DeckList() {
         {guide && <>
           <button onClick={() => face("lift")}><Icon name="lift" />Turbolift</button>
           {location === "bridge" && <>
+            <button onClick={() => face("navigation")}><Icon name="navigation" />Navigation</button>
             {positions.map(id => <button key={id} onClick={() => face(id)}>{places[id]}</button>)}
             <button onClick={() => face("chair")}><Icon name="seat" />Captain’s chair</button>
             <button onClick={() => face("computer")}><Icon name="computer" />Meridian</button>
@@ -99,7 +100,7 @@ function Replicator() {
 function Observation() {
   const { openSurvey, travel } = useGame();
   return <>
-    <h2>Rings of Caelus</h2>
+    <h2>Survey archive · Rings of Caelus</h2>
     <img className="observatory" src="./lounge.svg" alt="Caelus and its rings beyond the observation window" />
     <p>At the inner edge, the rings appear almost solid. A little farther out, a moon casts a narrow shadow across the ice.</p>
     {travel.graphics && <button className="primary" onClick={openSurvey}><Icon name="survey" />Open orbital survey</button>}

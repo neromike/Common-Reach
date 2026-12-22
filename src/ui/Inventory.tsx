@@ -17,6 +17,7 @@ function stationInfo(id: Station, assignments: Assignments) {
     return { name: station, description: places[desk] + " workstation. Its touch panel is linked to " + station + ". Use the sliders beside its label to change the assignment." };
   }
   const descriptions = {
+    navigation: "The helm plots local or interstellar courses and gives you direct control of the thrusters.",
     brief: "The captain’s terminal has a direct link to Kepler traffic control. File the departure recommendation here.",
     archive: "A shelf of records from previous watches. It keeps the original traces alongside the officer’s notes.",
     plot: "The flight plot tracks Sable’s departure window and Meridian’s approach angle.",
@@ -28,7 +29,7 @@ function stationInfo(id: Station, assignments: Assignments) {
     records: "A personal copy of the watch archive, synchronized with the captain’s library.",
     messages: "Your private terminal holds messages from the crew and the current assignment.",
     meal: "The window table seats two. There’s an open seat for the officer on watch.",
-    observe: "A stabilized telescope tracks the ring plane of Caelus as Meridian moves.",
+    observe: "The telescope stores survey images of the ring plane of Caelus.",
     fabricator: "A recessed replicator draws from the ship’s supply of ingredients. Choose a serving to make in the chamber.",
     computer: "Meridian’s voice is focused in this suspended core. The light pulses as the ship answers.",
     lift: "The turbolift turns inside its shaft to line up with the selected deck.",
@@ -36,7 +37,7 @@ function stationInfo(id: Station, assignments: Assignments) {
     exit: "The doors are open.", select: "Choose a deck from inside the turbolift.",
   };
   const key = id as keyof typeof descriptions;
-  const names = { ...activities, lift: "Turbolift", directory: "Directory", computer: "Meridian", exit: "Step out", select: "Choose deck" };
+  const names = { ...activities, navigation: "Navigation", lift: "Turbolift", directory: "Directory", computer: "Meridian", exit: "Step out", select: "Choose deck" };
   return { name: names[key], description: descriptions[key] };
 }
 
