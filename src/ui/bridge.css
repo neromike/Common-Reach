@@ -11,7 +11,7 @@
   pointer-events: none;
   background:
     linear-gradient(#020912c9, transparent 19%, transparent 72%, #020712bd),
-    radial-gradient(ellipse 490px 245px at 6% 23%, #010711d1, transparent);
+    radial-gradient(ellipse 535px 255px at 9% 21%, #010711e6, transparent);
 }
 .walking .topbar, .assignment { text-shadow: 0 1px 6px #02060c; pointer-events: none; }
 .walking button { pointer-events: auto; }
@@ -33,7 +33,8 @@
   left: var(--edge);
   width: min(365px, 34vw);
 }
-canvas.close-up + div .assignment { display: none; }
+canvas.close-up + div .assignment,
+.bridge-view:has(.target-aftLeft:not([hidden])) .assignment { display: none; }
 canvas.close-up + div .vignette { background: linear-gradient(#020912bd, transparent 16%, transparent 78%, #02071291); }
 .beacon {
   width: 8px;
@@ -134,6 +135,16 @@ kbd {
 .walk-hint .icon, .walk-hint kbd:last-child { margin-right: 6px; }
 .view-tools { right: var(--edge); gap: 8px; }
 .view-tools button { border-radius: 50%; border: var(--border); background: #06111cbc; }
+.view-tools .office-link { border-radius: 24px; font-size: .84rem; padding-inline: 14px; gap: 7px; }
+.bridge-view:has(.target-select:not([hidden]), .target-exit:not([hidden])) .office-link { display: none; }
+.office-link .icon { color: var(--mint); }
+@media (max-width: 720px), (pointer: coarse) {
+  .office-link kbd { display: none; }
+  .view-tools .office-link { font-size: .76rem; padding-inline: 10px; gap: 4px; }
+}
+@media (max-width: 850px), (min-width: 1121px) and (max-width: 1650px) and (pointer: fine) {
+  .view-tools .office-link { position: absolute; right: 0; bottom: 54px; white-space: nowrap; }
+}
 .joystick {
   display: none;
   align-items: center;
@@ -167,11 +178,17 @@ kbd {
 @media (max-height: 540px) {
   .assignment { top: var(--top); width: auto; }
   .assignment p, .assignment .eyebrow { display: none; }
-  .bridge-view:has(.target-aftLeft:not([hidden])) .assignment { display: none; }
   .assignment h1 { font-size: 1.1rem; margin: 4px 0 0; }
   .walk-hint { display: none; }
   .marker i { height: 10px; }
   .joystick { width: 80px; height: 80px; }
+  .view-tools .office-link {
+    position: fixed;
+    top: calc(var(--top) + 4px);
+    right: var(--edge);
+    bottom: auto;
+    white-space: nowrap;
+  }
 }
 
 

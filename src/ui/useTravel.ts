@@ -48,7 +48,9 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
     } else if (id === "fabricator") show("fabricator");
     else if (id === "observe") show("observation");
     else {
-      const pages = { records: "library", messages: "briefing", meal: "lounge",
+      const pages = {
+        plot: "tactical", systems: "operations", brief: "command", archive: "library",
+        records: "library", messages: "briefing", meal: "lounge",
         manual: "guide", receiver: "receiver", scout: "operations" } as const;
       show(null);
       go(pages[id]);

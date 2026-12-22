@@ -4,6 +4,7 @@ import { rooms, type Room } from "./room";
 export const desk = { x: 1.79, z: -0.93, width: 1.66, depth: 0.92, angle: 0.24 };
 export const podium = { x: 0, z: -3.36, radius: 0.54, center: 1.47 };
 export const lift = { z: 10, halfDoor: 1.1, halfCabin: 1.64, depth: 3.12 };
+export const office = { x: rooms.bridge.halfWidth, z: rooms.bridge.start, halfDoor: 1.18, halfWidth: 4.2, length: 8.8 };
 export const walkSpeed = 3.7;
 
 type Point = { x: number; z: number };
@@ -11,20 +12,23 @@ export type Solid = Point & { width: number; depth: number; angle?: number };
 
 export function walkArea(id: Room, solids: Solid[]) {
   const bounds = rooms[id];
+  const furniture = id === "bridge" ? [
+    ...[-1, 1].map(side => ({ ...desk, x: side * desk.x, angle: -side * desk.angle })),
+    ...solids,
+  ] : solids;
   return {
-    width: id === "bridge" ? 6 : bounds.halfWidth - 0.5,
+    width: bounds.halfWidth - 0.56,
     forward: id === "bridge" ? -5.02 : bounds.front + 0.5,
     aft: lift.z - (id === "bridge" ? 1.85 : 1.05),
-    pedestal: id === "bridge",
-    solids: solids.map(o => ({
+    bridge: id === "bridge",
+    solids: furniture.map(o => ({
       ...o, cos: Math.cos(o.angle ?? 0), sin: Math.sin(o.angle ?? 0),
     })),
   };
 }
 
-export const bridgeArea = walkArea("bridge", [-1, 1].map(side => ({
-  ...desk, x: side * desk.x, angle: -side * desk.angle,
-})));
+const bridgeArea = walkArea("bridge", []);
+export const inOffice = (p: Point) => p.x > office.x;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 export const inCabin = (p: Point) => p.z > lift.z + 0.34;
 export const atDoor = (p: Point) => p.z > lift.z - 2.5 && Math.abs(p.x) < 1.85;
@@ -49,7 +53,7 @@ function avoidFurniture(p: Point, area: ReturnType<typeof walkArea>) {
     p.x += cos * pushU + sin * pushV;
     p.z += cos * pushV - sin * pushU;
   }
-  if (area.pedestal) {
+  if (area.bridge) {
     const radius = podium.radius + 0.28;
     const r = Math.hypot(p.x, p.z - podium.z);
     if (!r) p.z = podium.z + radius;
@@ -60,21 +64,41 @@ function avoidFurniture(p: Point, area: ReturnType<typeof walkArea>) {
   }
 }
 
+// The captain's room faces starboard. Crossing the common wall is only
+// possible within the open part of the door, in either direction.
+function officeWalls(p: Point, oldX: number, open: number) {
+  const limit = office.x - 0.56;
+  if (p.x <= limit) return;
+  if (p.x < office.x + 0.56) {
+    const gap = office.halfDoor * open - 0.29;
+    if (Math.abs(p.z - office.z) > gap) {
+      if (oldX <= limit) p.x = limit;
+      else if (oldX >= office.x + 0.56) p.x = office.x + 0.56;
+      else p.z = clamp(p.z, office.z - gap, office.z + gap);
+    }
+  } else {
+    const edge = office.halfWidth - 0.55;
+    p.z = clamp(p.z, office.z - edge, office.z + edge);
+  }
+}
+
 // Resolve against the actual sliding gap. The shoulders of the vestibule keep
 // a comfortable viewing distance from the aft screens and guide diagonal entry.
-export function walk(p: Point, dx: number, dz: number, open: number, area = bridgeArea) {
+export function walk(p: Point, dx: number, dz: number, open: number, area = bridgeArea, officeOpen = 0) {
   const cabinLimit = lift.z + lift.depth - 1.62;
   const vestibule = area.aft;
+  const right = area.bridge ? office.x + office.length - 0.55 : area.width;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.14));
   for (let i = 0; i < steps; i++) {
-    const oldZ = p.z;
+    const oldZ = p.z, oldX = p.x;
     // Stop squarely at the destination panel when walking up the aisle at
     // a slight angle. Deliberate lateral movement is still available.
-    if (p.z < cabinLimit || dz <= Math.abs(dx) * 2) p.x = clamp(p.x + dx / steps, -area.width, area.width);
+    if (p.z < cabinLimit || dz <= Math.abs(dx) * 2) p.x = clamp(p.x + dx / steps, -area.width, right);
     p.z = clamp(p.z + dz / steps, area.forward, cabinLimit);
     avoidFurniture(p, area);
-    p.x = clamp(p.x, -area.width, area.width);
+    p.x = clamp(p.x, -area.width, right);
     p.z = Math.max(area.forward, p.z);
+    if (area.bridge) officeWalls(p, oldX, officeOpen);
     const gap = lift.halfDoor * open - 0.3;
     if (p.z > lift.z + 0.42) {
       p.x = clamp(p.x, -lift.halfCabin + 0.31, lift.halfCabin - 0.31);

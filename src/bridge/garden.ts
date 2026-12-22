@@ -1,9 +1,23 @@
 import * as T from "three";
 import { group, type Model } from "./model";
+import { amber, cyan, graphite, ivory, light, pearl, silver, slate } from "./finishes";
 
-const walnut = 0x653e2b, oak = 0xc98751, ivory = 0xffe6b7, amber = 0xffba67;
 const greens = [0x236750, 0x418b4b, 0x769f42, 0xa6c85b, 0x388463, 0x598e42];
 const up = new T.Vector3(0, 1, 0);
+
+// Short inlaid marks along the walkable aisle. The chevrons at the
+// threshold point back to the lift, even in evening light.
+export function aisle(m: Model, from: number, to: number) {
+  for (const side of [-1, 1]) {
+    for (let z = from; z < to; z += 1.2) {
+      m.box(m.root, 0x909fad, side * 0.957, 0.003, z, 0.029, 0.004, 0.698);
+      m.box(m.root, 0x909fad, side * 0.916, 0.003, z - 0.313, 0.055, 0.004, 0.072);
+    }
+    for (const z of [to, to + 0.254]) {
+      m.box(m.root, 0x749099, side * 0.135, 0.003, z, 0.324, 0.004, 0.076).rotation.y = side * 0.558;
+    }
+  }
+}
 
 // A folded oval has six faces per side. Avoid a sphere's hidden tessellation
 // in the canopy while keeping each leaf visible and lit from below.
@@ -49,15 +63,17 @@ export function planting(m: Model) {
   return (parent: T.Group, x: number, z: number, side: number, tall: boolean) => {
     const bed = group(parent, x, 0, z);
     m.pool(bed, 0, 1, 0, 0.012, 0, 3.25, 1.78).rotation.x = -Math.PI / 2;
-    m.box(bed, walnut, 0, 0.09, 0, 1.39, 0.18, 0.63, 0.06);
-    m.box(bed, 0xce7548, 0, 0.31, 0, 1.55, 0.39, 0.76, 0.1);
-    for (let i = -10; i <= 10; i++) {
-      m.box(bed, oak, i * 0.069, 0.31, 0.375, 0.048, 0.31, 0.024);
-    }
+    m.box(bed, graphite, 0, 0.09, 0, 1.39, 0.18, 0.63, 0.06);
+    m.box(bed, pearl, 0, 0.31, 0, 1.55, 0.39, 0.76, 0.1);
     m.box(bed, ivory, 0, 0.52, 0, 1.6, 0.13, 0.8, 0.06);
-    m.box(bed, 0x422d25, 0, 0.58, 0, 1.44, 0.025, 0.66, 0.012);
-    m.strip(bed, amber, 0, 0.105, 0.314, 1.34, 0.013, 0.014);
-    m.pool(bed, amber, 0.3, 0, 0.016, 0.39, 2.2, 1.5).rotation.x = -Math.PI / 2;
+    m.box(bed, 0x343638, 0, 0.58, 0, 1.44, 0.025, 0.66, 0.012);
+    // A small water gauge on either side of the hydroponic reservoir.
+    for (const side of [-1, 1]) {
+      m.box(bed, slate, 0.445 * side, 0.303, 0.38 * side, 0.25, 0.091, 0.018, 0.009);
+      for (let j = 0; j < 6; j++) {
+        m.strip(bed, j < 4 ? cyan : silver, (0.365 + 0.032 * j) * side, 0.303, 0.391 * side, 0.024, 0.035, 0.006);
+      }
+    }
     for (let i = -2; i <= 2; i++) {
       const stem = new T.Vector3(i * 0.266, 0.58, 0.09 * Math.cos(i * 3));
       const tuft = stem.clone().setY(0.745);
@@ -93,42 +109,27 @@ export function planting(m: Model) {
   };
 }
 
-function lamp(m: Model, wall: T.Group) {
-  const base = group(wall, -3.08, 0, -0.19);
-  m.pool(base, 0, 0.94, 0, 0.013, 0, 0.87, 0.87).rotation.x = -Math.PI / 2;
-  m.part(base, walnut, 0, 0.032, 0, new T.CylinderGeometry(0.19, 0.245, 0.064, 24));
-  m.part(base, oak, 0, 0.925, 0, new T.CylinderGeometry(0.019, 0.035, 1.8, 10));
-  m.part(base, 0xffeab9, 0, 1.71, 0, new T.SphereGeometry(0.276, 24, 7), true).scale.y = 0.34;
-  m.part(base, 0xb6512f, 0, 1.717, 0,
-    new T.SphereGeometry(0.35, 24, 7, 0, 2 * Math.PI, 0, Math.PI / 2)).scale.y = 0.61;
-  m.part(base, ivory, 0, 1.95, 0, new T.CylinderGeometry(0.045, 0.06, 0.05, 16));
-  m.pool(base, amber, 0.46, 0, 1.64, 0.292, 1.25, 0.85);
-  m.pool(base, amber, 0.22, 0, 0.017, 0, 2.1, 2.1).rotation.x = -Math.PI / 2;
-}
-
 export function windowSeat(m: Model, wall: T.Group, side: number) {
-  const cloth = side > 0 ? 0x357c77 : 0xbb5839;
-  const trim = side > 0 ? 0x194e50 : 0x863a28;
+  const cloth = side > 0 ? 0x407b82 : 0x415a7c;
+  const trim = side > 0 ? 0x254853 : 0x2b3f59;
   m.pool(wall, 0, 1, 0, 0.012, -0.3, 10, 2.6).rotation.x = -Math.PI / 2;
-  m.box(wall, walnut, 0, 0.145, -0.32, 5, 0.29, 0.73, 0.05);
-  m.box(wall, oak, 0, 0.315, -0.32, 5.35, 0.125, 0.96, 0.059);
-  m.strip(wall, amber, 0, 0.232, 0.046, 4.88, 0.019, 0.01);
-  m.pool(wall, amber, 0.22, 0, 0.016, 0.1, 6, 1.45).rotation.x = -Math.PI / 2;
+  m.box(wall, graphite, 0, 0.145, -0.32, 5, 0.29, 0.73, 0.05);
+  m.box(wall, ivory, 0, 0.315, -0.32, 5.35, 0.125, 0.96, 0.059);
+  m.strip(wall, light, 0, 0.232, 0.046, 4.88, 0.019, 0.01);
+  m.pool(wall, light, 0.14, 0, 0.016, 0.1, 6, 1.45).rotation.x = -Math.PI / 2;
   for (let i = -2; i <= 2; i++) {
     const x = i * 1.02;
     m.box(wall, cloth, x, 0.46, -0.29, 1.017, 0.194, 0.88, 0.091);
     m.box(wall, cloth, x, 0.815, -0.636, 1.017, 0.73, 0.229, 0.112).rotation.x = -0.19;
     m.box(wall, trim, x, 0.459, 0.149, 0.88, 0.008, 0.009);
-    for (const s of [-1, 1]) {
-      m.part(wall, trim, x + s * 0.215, 0.84, -0.526, new T.SphereGeometry(0.018, 8, 5));
-    }
+    m.box(wall, trim, x, 1.041, -0.479, 0.845, 0.013, 0.012);
   }
   for (const s of [-1, 1]) {
     m.box(wall, trim, s * 2.595, 0.54, -0.32, 0.18, 0.49, 0.95, 0.085);
     for (let i = 0; i < (s < 0 ? 2 : 1); i++) {
       const cushion = group(wall, s * (2.205 - 0.574 * i), 0.761, -0.284);
       cushion.rotation.set(-0.39, -s * 0.25, -s * (0.22 - i * 0.37));
-      const color = i ? ivory : s < 0 ? 0xf7b43d : side > 0 ? 0xea784a : 0x38a399;
+      const color = i ? ivory : s < 0 ? 0xe8ad72 : side > 0 ? 0xce775d : 0x79bfbb;
       m.box(cushion, color, 0, 0, 0, 0.56, 0.49, 0.268, 0.129);
       for (const shift of [-0.109, -0.081, 0.081, 0.109]) {
         m.box(cushion, i ? cloth : ivory, shift, 0, 0.134, 0.014, 0.26, 0.005);
@@ -140,8 +141,8 @@ export function windowSeat(m: Model, wall: T.Group, side: number) {
 export function teaTable(m: Model, wall: T.Group) {
   const table = group(wall, 0.72, 0, 0.53);
   m.pool(table, 0, 0.93, 0, 0.014, 0, 1.07, 1.07).rotation.x = -Math.PI / 2;
-  m.part(table, oak, 0, 0.29, 0, new T.CylinderGeometry(0.088, 0.206, 0.58, 24));
-  m.part(table, walnut, 0, 0.565, 0, new T.CylinderGeometry(0.319, 0.29, 0.051, 32));
+  m.part(table, silver, 0, 0.29, 0, new T.CylinderGeometry(0.088, 0.206, 0.58, 24));
+  m.part(table, graphite, 0, 0.565, 0, new T.CylinderGeometry(0.319, 0.29, 0.051, 32));
   m.part(table, ivory, 0, 0.591, 0, new T.CylinderGeometry(0.32, 0.318, 0.014, 32));
   const cup = group(table, 0.166, 0.598, -0.054);
   m.part(cup, 0x418581, 0, 0.055, 0, new T.CylinderGeometry(0.05, 0.039, 0.11, 20));
@@ -153,20 +154,5 @@ export function teaTable(m: Model, wall: T.Group) {
     m.box(book, i ? 0xd16444 : 0x355060, 0, 0, 0, 0.176, 0.03, 0.244);
     m.box(book, ivory, 0.009, 0, 0, 0.161, 0.022, 0.246);
     m.box(book, amber, 0.012, 0.016, -0.044, 0.089, 0.003, 0.008);
-  }
-}
-
-export function furnish(m: Model): void {
-  const plant = planting(m);
-  for (const side of [-1, 1]) {
-    plant(m.root, side * 4.8, -5.85, side, true);
-    // Local +Z always faces into the room, +X runs along the window.
-    const wall = group(m.root, side * 7.09, 0, 1);
-    wall.rotation.y = -side * Math.PI / 2;
-    windowSeat(m, wall, side);
-    lamp(m, wall);
-    teaTable(m, wall);
-    plant(wall, -4.9, -0.17, side, false);
-    plant(wall, 4.36, -0.17, -side, false);
   }
 }

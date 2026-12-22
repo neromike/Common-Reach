@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { fieldOfView, inCabin, lift, podium, walk, walkArea } from "../src/bridge/locations";
+import { fieldOfView, inCabin, inOffice, lift, office, podium, walk, walkArea } from "../src/bridge/locations";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -26,6 +26,27 @@ test("the bridge caps horizontal perspective and keeps the player inside the roo
   expect(p.x).toBeCloseTo(3);
   walk(p, 0, 10, 1);
   expect(p.z).toBeLessThan(lift.z - 1.8);
+});
+
+test("the captain’s room shares a wall with the bridge and only the open gap is walkable", () => {
+  const area = walkArea("bridge", []);
+  const p = { x: 0, z: office.z };
+  walk(p, 20, 0, 1, area, 0.1);
+  expect(inOffice(p)).toBe(false);
+  walk(p, 0, -3, 0, area, 1);
+  walk(p, 20, 0, 0, area, 1);
+  expect(inOffice(p)).toBe(false);
+  walk(p, 0, 3, 0, area, 1);
+  walk(p, 20, 0, 0, area, 1);
+  expect(inOffice(p)).toBe(true);
+  expect(p.x).toBeLessThan(office.x + office.length);
+  walk(p, 0, 20, 0, area);
+  expect(p.z).toBeLessThan(office.z + office.halfWidth);
+  walk(p, -20, 0, 0, area, 1);
+  expect(inOffice(p)).toBe(true);
+  walk(p, 0, office.z - p.z, 0, area);
+  walk(p, -4, 0, 0, area, 1);
+  expect(inOffice(p)).toBe(false);
 });
 
 test("furniture and walls block large movement steps on each deck", () => {
@@ -92,6 +113,52 @@ test("Meridian answers from the current readings and restores the player's view"
   await expect(page.getByRole("log")).toContainText("Receiver heat is 16%");
   await button(page, "Open Engineering").click();
   await expect(page.getByRole("heading", { name: "Power & cooling" })).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText("08:02");
+});
+
+test("walk to the captain’s desk, consult the library and return to the bridge", async ({ page }) => {
+  await page.goto("./");
+  await expect(button(page, "Use Science console")).toBeVisible();
+  await expect(button(page, "Captain’s desk")).toBeHidden();
+  await button(page, "Face captain’s room").click();
+  await page.keyboard.down("w");
+  await expect(button(page, "Face bridge")).toBeVisible({ timeout: 20000 });
+  await page.keyboard.up("w");
+  await expect(button(page, "Use Engineering console")).toBeHidden();
+  await button(page, "Captain’s desk").click();
+  await expect(page.getByRole("heading", { name: "Command", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, "Library").click();
+  await expect(page.getByRole("heading", { name: "Research library" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("b");
+  await page.keyboard.down("w");
+  await expect(button(page, "Face captain’s room")).toBeVisible({ timeout: 15000 });
+  await page.keyboard.up("w");
+  await page.keyboard.press("r");
+  await expect(button(page, "Use Science console")).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText("08:00");
+});
+
+test("the bridge watch boards keep Tactical and Operations available", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("./");
+  await expect(button(page, "Use Science console")).toBeVisible();
+  // Both 3D screens are clickable at the entry point, before the labels
+  // appear on approach. Aim at the outer half of each on a 16:9 display.
+  await page.mouse.click(136, 356);
+  await expect(page.getByRole("heading", { name: "Kepler approach" })).toBeVisible();
+  await button(page, "Track probe by optics").click();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Use Science console")).toBeVisible();
+  await page.mouse.click(1118, 356);
+  await expect(page.getByRole("heading", { name: "Helm & coordination" })).toBeVisible();
+  await page.keyboard.press("m");
+  const directory = page.getByRole("dialog", { name: "Deck directory" });
+  await expect(directory.getByRole("button", { name: "Flight plot" })).toBeVisible();
+  await expect(directory.getByRole("button", { name: "Systems status" })).toBeVisible();
+  await directory.getByRole("button", { name: "Captain’s desk" }).click();
+  await expect(page.getByRole("heading", { name: "Command", exact: true })).toBeVisible();
   await expect(page.getByRole("banner")).toContainText("08:02");
 });
 

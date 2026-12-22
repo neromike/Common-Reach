@@ -5,13 +5,14 @@ import { useGame } from "./navigation";
 import "./directory.css";
 
 const decks: Record<Room, { icon: IconName; description: string; actions: Activity[] }> = {
-  bridge: { icon: "bridge", description: "Watch stations · Meridian", actions: [] },
+  bridge: { icon: "bridge", description: "Watch stations · Captain’s room", actions: ["plot", "systems", "brief", "archive"] },
   workroom: { icon: "engineering", description: "Receiver · Scout · Manuals", actions: ["receiver", "scout", "manual"] },
   quarters: { icon: "quarters", description: "Messages · Records · Lighting", actions: ["messages", "records", "lights"] },
   lounge: { icon: "tea", description: "Crew table · Galley · Observation", actions: ["meal", "fabricator", "observe"] },
 };
 
 export const activityIcons: Record<Activity, IconName> = {
+  plot: "tactical", systems: "operations", brief: "command", archive: "notebook",
   messages: "mail", records: "notebook", lights: "lights",
   receiver: "engineering", manual: "notebook", scout: "operations",
   meal: "chat", observe: "survey", fabricator: "meal",
@@ -31,7 +32,7 @@ export function activityName(id: Activity, evening: boolean, complete: boolean) 
 
 function DeckList() {
   const { travel, view } = useGame();
-  const { home, graphics, panel, visit, interact } = travel;
+  const { home, panel, visit, interact } = travel;
   const here = rooms[home.room];
   const lift = panel === "lift";
   return <>
@@ -50,13 +51,12 @@ function DeckList() {
       })}
     </div>
     {lift ? <p>Choose a destination or press 1–4. When the doors open, walk out or choose Step out.</p> :
-      decks[home.room].actions.length > 0 ? <div className="deck-actions">
-        <div className="eyebrow">In {here.name.toLowerCase()}</div>
+      <div className="deck-actions">
+        <div className="eyebrow">{home.room === "bridge" ? "Bridge & captain’s room" : "In " + here.name.toLowerCase()}</div>
         {decks[home.room].actions.map(id => <button key={id} onClick={() => interact(id)}>
           <Icon name={activityIcons[id]} />{activityName(id, home.evening, !!view.outcome)}
         </button>)}
-      </div> : <p>{graphics ? "Choose a destination or press 1–4. To walk to the lift instead, close this panel and press L." :
-        "Choose a deck to use its facilities. The station dock is always available."}</p>}
+      </div>}
   </>;
 }
 

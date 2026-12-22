@@ -1,348 +1,433 @@
 import * as T from "three";
-import { cream, floorMap, light, oak, walnut } from "./interior";
+import { amber, carpet, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
 import type { Readouts } from "./instruments";
 import { decal, group, type Model, texture } from "./model";
 import type { RoomPlan } from "./room";
 
-const ink = 0x1d3038, enamel = 0x286266, orange = 0xe26534, copper = 0xbf6936;
-const aqua = 0x69ffe2, gold = 0xffb757;
-const quarterTurn = Math.PI / 2;
+const ink = 0x071324, blue = 0x158efe;
+const quarter = Math.PI / 2, tau = Math.PI * 2;
+type Context = CanvasRenderingContext2D;
+type Update = (data: Readouts) => void;
 
-function pipe(m: Model, parent: T.Group, color: number, r: number, points: number[][]) {
+function pipe(m: Model, parent: T.Group, color: number, r: number, points: number[][], lit = false) {
   const path = new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, y, z)));
-  m.part(parent, color, 0, 0, 0, new T.TubeGeometry(path, points.length * 3, r, 8));
+  m.part(parent, color, 0, 0, 0, new T.TubeGeometry(path, points.length * 3, r, 8), lit);
 }
 
-function badge(parent: T.Group, label: string, x: number, y: number, z: number, width: number) {
-  const map = texture(512, 96, c => {
-    c.fillStyle = "#19343c";
-    c.fillRect(0, 0, 512, 96);
-    c.fillStyle = "#ffe3a8";
-    c.textAlign = "center";
-    c.font = "bold 52px monospace";
-    c.fillText(label, 256, 66, 460);
-  });
-  return decal(parent, map, x, y, z, width, width * 96 / 512);
+// Flush, glass-fronted modules. The contents are real equipment behind the
+// glass, so the baffles, cables and status strips separate as you walk past.
+function serviceWall(m: Model, side: number) {
+  const wall = group(m.root, side * 6.4, 0, 3.5);
+  wall.rotation.y = -side * quarter;
+  m.box(wall, graphite, 0, 2.2, -0.05, 13.1, 4.4, 0.14);
+  m.box(wall, silver, 0, 0.16, 0.1, 13, 0.32, 0.26);
+  m.strip(wall, cyan, 0, 0.25, 0.24, 13, 0.026, 0.02);
+  m.pool(wall, 0, 0.78, 0, 0.012, 0.13, 22, 1.9).rotation.x = -quarter;
+  const glaze = new T.MeshBasicMaterial({ color: 0x568bbc, transparent: true, opacity: 0.15, depthWrite: false });
+  for (const y of [3.47, 3.69]) {
+    m.part(wall, y < 3.5 ? silver : slate, 0, y, 0.23, new T.CylinderGeometry(0.081, 0.081, 13, 12)).rotation.z = quarter;
+  }
+  for (let i = -2; i <= 2; i++) {
+    const bay = group(wall, i * 2.54, 0, 0);
+    m.box(bay, cream, 0, 3.06, 0.14, 2.48, 0.46, 0.35, 0.09);
+    m.box(bay, pearl, 0, 0.57, 0.12, 2.48, 0.45, 0.37, 0.073);
+    m.strip(bay, light, 0, 2.836, 0.27, 1.83, 0.036, 0.069);
+    m.box(bay, ink, 0, 1.81, 0.036, 2.15, 2.06, 0.074);
+    for (const s of [-1, 1]) {
+      m.box(bay, ivory, s * 1.155, 2.06, 0.18, 0.17, 3.52, 0.33, 0.046);
+      m.box(bay, silver, s * 1.155, 3.89, 0.48, 0.16, 0.83, 0.28).rotation.x = 0.84;
+      m.box(bay, slate, s * 1.044, 1.81, 0.165, 0.086, 2.08, 0.29);
+      m.strip(bay, cyan, s * 1.044, 2.49, 0.314, 0.021, 0.39, 0.012);
+    }
+    if (i % 2) {
+      for (let j = -3; j <= 3; j++) {
+        const cassette = group(bay, j * 0.272, 1.8, 0.15);
+        m.part(cassette, silver, 0, 0, 0, new T.CylinderGeometry(0.092, 0.092, 1.94, 12));
+        m.box(cassette, slate, 0, 0, 0.084, 0.135, 1.47, 0.068);
+        m.strip(cassette, j % 2 ? cyan : blue, 0, 0, 0.123, 0.04, 1.36, 0.012);
+        for (const y of [-0.69, -0.56, 0.56, 0.69]) m.box(cassette, graphite, 0, y, 0.039, 0.21, 0.061, 0.205);
+      }
+    } else {
+      for (let row = 0; row < 8; row++) {
+        const r = group(bay, 0, 0.99 + 0.23 * row, 0.131);
+        m.box(r, row % 2 ? graphite : slate, 0, 0, 0, 1.75, 0.19, 0.107);
+        for (let j = 0; j < 20; j++) {
+          m.box(r, ink, -0.73 + j * 0.061, 0, 0.063, 0.034, 0.107, 0.021).rotation.z = -0.27;
+        }
+        for (let j = 0; j < 4; j++) {
+          m.strip(r, j === (row + 1) % 4 ? cyan : teal, 0.52 + 0.076 * j, 0, 0.061, 0.04, 0.04, 0.024);
+        }
+      }
+      for (const s of [-1, 1]) m.box(bay, silver, s * 0.937, 1.81, 0.14, 0.059, 1.95, 0.136);
+    }
+    const pane = new T.Mesh(new T.PlaneGeometry(2.05, 2.07), glaze);
+    pane.position.set(0, 1.81, 0.294);
+    bay.add(pane);
+  }
 }
 
 function shell(m: Model) {
-  const floor = new T.Mesh(new T.PlaneGeometry(12.86, 13.04),
-    new T.MeshLambertMaterial({ map: floorMap() }));
-  floor.rotation.x = -quarterTurn;
-  floor.position.z = 3.5;
-  m.root.add(floor);
-  m.box(m.root, cream, 0, 4.48, 3.5, 13, 0.16, 13.2);
-  m.box(m.root, ink, 0, 0, 4.14, 2.38, 0.012, 11.34);
-  m.box(m.root, 0x325356, 0, 0.006, 4.14, 2.22, 0.006, 11.34);
-  for (let i = 0; i < 9; i++) {
-    m.box(m.root, ink, 0, 0.01, -0.88 + i * 1.21, 2.2, 0.003, 0.018);
-  }
+  carpet(m, 0, 3.5, 12.88, 13.04);
+  ceiling(m, 0, 3.5, 12.9, 13.1, 4.4);
   const front = group(m.root, 0, 0, -3);
-  m.box(front, walnut, 0, 2.2, 0, 6.8, 4.4, 0.3);
-  m.box(front, ink, 0, 2.2, 0.16, 6.38, 4.24, 0.14, 0.065);
-  m.box(front, cream, 0, 3.99, -0.04, 12.9, 0.84, 0.22);
-  m.box(front, enamel, 0, 0.43, -0.04, 12.9, 0.89, 0.22);
+  m.box(front, ink, 0, 2.2, 0, 6.78, 4.4, 0.26);
+  m.box(front, graphite, 0, 3.96, 0, 12.9, 0.9, 0.26);
+  m.box(front, graphite, 0, 0.49, 0, 12.9, 0.98, 0.26);
   for (const s of [-1, 1]) {
-    m.box(front, oak, s * 4.82, 0.9, 0.08, 3.2, 0.12, 0.42, 0.045);
-    m.box(front, oak, s * 4.82, 3.55, 0.06, 3.2, 0.15, 0.42, 0.045);
-    m.strip(front, light, s * 4.82, 3.52, 0.27, 2.94, 0.03, 0.02);
-    m.box(front, cream, s * 3.37, 2.2, 0.1, 0.21, 4.4, 0.49, 0.08);
-    m.box(front, cream, s * 6.28, 2.2, 0.1, 0.24, 4.4, 0.49, 0.08);
-    m.box(m.root, gold, s * 1.054, 0.01, 4.14, 0.044, 0.005, 11.31);
-    for (const z of [3, 6, 9]) {
-      for (let i = 0; i < 2; i++) {
-        m.box(m.root, 0xd3b77d, s * 0.18, 0.011, z + i * 0.2, 0.4, 0.005, 0.04).rotation.y = -s * 0.45;
+    serviceWall(m, s);
+    m.box(front, cream, s * 4.86, 0.57, 0.16, 2.9, 0.88, 0.33, 0.1);
+    m.box(front, pearl, s * 4.86, 3.79, 0.16, 2.9, 0.59, 0.51, 0.11);
+    m.strip(front, light, s * 4.86, 3.504, 0.27, 2.8, 0.026, 0.13);
+    for (const x of [3.41, 6.22]) {
+      m.box(front, silver, s * x, 2.2, 0.11, 0.28, 4.4, 0.45, 0.113);
+      m.strip(front, cyan, s * x, 2.23, 0.334, 0.031, 2.3, 0.013);
+    }
+    // Mark the aisle without covering the sound-absorbing deck.
+    const lane = group(m.root, s * 1.05, 0.009, 5.43);
+    m.box(lane, slate, 0, 0, 0, 0.073, 0.009, 8.64);
+    for (let i = -3; i <= 3; i++) {
+      m.strip(lane, cyan, 0, 0.005, i * 1.23, 0.021, 0.003, 0.39);
+      for (let j = -1; j <= 1; j++) {
+        m.box(lane, slate, -s * 0.1, 0, i * 1.23 + 0.087 * j, 0.079, 0.007, 0.035).rotation.y = -s * 0.36;
       }
     }
-    // Overhead service trays run from the receiver to the aft bulkhead.
-    m.box(m.root, enamel, s * 3.75, 4.33, 3.5, 1.28, 0.17, 13);
-    for (const [dx, color] of [[-0.38, orange], [0, cream], [0.38, copper]]) {
-      m.part(m.root, color, s * (3.75 + dx), 4.16, 3.5, new T.CylinderGeometry(0.13, 0.13, 13, 12)).rotation.x = quarterTurn;
+    m.pool(front, 0, 0.8, s * 2.16, 0.014, 1.43, 5.83, 3.1).rotation.x = -quarter;
+    for (const [dx, color] of [[0, slate], [0.22, silver], [0.44, teal]]) {
+      pipe(m, front, color, 0.091, [[s * (2.55 + dx), 0.4, 1], [s * (2.55 + dx), 2.9, 1],
+        [s * (2.55 + dx), 3.52, 1.09], [s * (2.55 + dx), 3.79, 1.47],
+        [s * (2.55 + dx), 3.79, 2.51], [s * (2.55 + dx), 3.79, 13]]);
     }
-    for (let i = 0; i < 5; i++) {
-      const z = -1.7 + i * 2.6;
-      m.box(m.root, walnut, s * 1.46, 4.34, z, 0.63, 0.16, 2.38, 0.07);
-      m.strip(m.root, 0xffecc1, s * 1.46, 4.25, z, 0.51, 0.026, 2.23);
-      m.box(m.root, ink, s * 3.75, 4.17, z, 1.39, 0.42, 0.138);
-      m.box(m.root, oak, s * 3.75, 3.96, z, 1.4, 0.063, 0.18);
-    }
-    // A shallow service wall keeps the entire perimeter walkable.
-    const side = group(m.root, s * 6.4, 0, 3.5);
-    side.rotation.y = -s * quarterTurn;
-    m.box(side, enamel, 0, 2.2, 0, 13, 4.4, 0.18);
-    m.box(side, ink, 0, 0.18, 0.11, 13, 0.36, 0.22);
-    m.strip(side, gold, 0, 0.26, 0.23, 13, 0.028, 0.02);
-    m.pool(side, 0, 0.7, 0, 0.012, 0.19, 21, 1.7).rotation.x = -quarterTurn;
-    for (const [y, color] of [[3.12, cream], [3.39, orange], [3.66, copper]]) {
-      m.part(side, color, 0, y, 0.24, new T.CylinderGeometry(0.098, 0.098, 13, 12)).rotation.z = quarterTurn;
-    }
-    for (let i = -2; i <= 2; i++) {
-      const bay = group(side, i * 2.54, 0, 0.09);
-      m.box(bay, oak, 1.24, 2.2, 0.096, 0.14, 4.4, 0.36, 0.04);
-      m.box(bay, ink, 0, 1.58, 0.04, 2.22, 2.29, 0.09, 0.041);
-      m.strip(bay, light, 0, 2.8, 0.11, 2.08, 0.045, 0.07);
-      if (i % 2) {
-        for (const x of [-0.54, 0.54]) {
-          m.box(bay, cream, x, 1.58, 0.078, 1.056, 2.19, 0.15, 0.071);
-          for (let row = 0; row < 5; row++) m.box(bay, ink, x, 2.18 + row * 0.055, 0.157, 0.64, 0.023, 0.012);
-          m.box(bay, orange, x * 0.3, 1.44, 0.18, 0.068, 0.35, 0.08, 0.03);
-          m.box(bay, copper, x, 0.72, 0.156, 1.03, 0.066, 0.016);
-        }
-      } else {
-        // Removable equipment cases, each with a recessed carrying handle.
-        for (let row = 0; row < 3; row++) {
-          const y = 0.85 + 0.73 * row;
-          m.box(bay, oak, 0, y - 0.34, 0.15, 2.18, 0.07, 0.29);
-          for (let col = -1; col <= 1; col++) {
-            const color = [0x3f8380, orange, 0xe0ad5a, 0x638293][(row * 2 + col + 3 + i) % 4];
-            const x = col * 0.68;
-            m.box(bay, color, x, y, 0.154, 0.62, 0.56, 0.2, 0.048);
-            m.box(bay, ink, x, y + 0.067, 0.26, 0.29, 0.12, 0.02);
-            m.box(bay, cream, x, y + 0.083, 0.28, 0.23, 0.046, 0.03);
-            m.box(bay, cream, x - 0.134, y - 0.17, 0.257, 0.21, 0.053, 0.009);
-          }
-        }
-      }
+    for (let i = 0; i < 6; i++) {
+      const z = 1.9 + i * 2.14;
+      m.box(front, graphite, s * 2.77, 3.87, z, 0.78, 0.42, 0.16);
+      m.box(front, pearl, s * 2.77, 3.67, z, 0.82, 0.105, 0.24, 0.04);
+      m.strip(front, cyan, s * 2.77, 3.613, z, 0.4, 0.013, 0.041);
     }
   }
 }
 
-// A high-contrast physical dial remains readable from the entry. Its graduated
-// arc marks the same 60% threshold that governs range uncertainty.
-function heatDial(m: Model, hub: T.Group) {
-  const map = texture(512, 512, () => {});
-  const gauge = decal(hub, map, 0, 0, 0.563, 1.24, 1.24);
-  gauge.material.alphaTest = 0.5;
-  const lamp = new T.PointLight(aqua, 2.4, 2.9);
-  lamp.position.set(0, 0, 1.1);
-  hub.add(lamp);
-  const halo = m.pool(hub, aqua, 0.23, 0, 0, 0.57, 3.6, 3.6);
-  return ({ heat, isolated }: Readouts) => {
-    const color = heat > 60 ? 0xff7048 : aqua;
-    lamp.color.setHex(color);
-    halo.material.color.setHex(color);
+// One texture upload per instrument only when the simulation updates.
+// HUD plates have a translucent blue backing and an illuminated cut edge.
+function display(parent: T.Group, x: number, y: number, z: number, width: number, height: number,
+  draw: (c: Context, data: Readouts) => void, tilt = 0): Update {
+  const map = texture(768, 384, () => {});
+  const plate = decal(parent, map, x, y, z, width, height);
+  plate.rotation.x = tilt;
+  Object.assign(plate.material, { transparent: true, depthWrite: false });
+  return data => {
     const c = map.image.getContext("2d")!;
     c.save();
-    c.translate(256, 256);
-    c.fillStyle = "#0c232e";
-    c.beginPath(); c.arc(0, 0, 256, 0, 2 * Math.PI); c.fill();
-    const accent = heat > 60 ? "#ff9169" : "#83ffe5";
-    c.save();
-    c.rotate(-Math.PI * 0.75);
-    for (let i = 0; i <= 100; i++) {
-      c.fillStyle = i === 60 ? "#fff4d3" : i < heat ? accent : i > 60 ? "#854f3c" : "#345461";
-      c.fillRect(-3, -232, 6, i % 10 ? 23 : 36);
-      c.rotate(Math.PI * 1.5 / 100);
+    c.clearRect(0, 0, 768, 384);
+    c.beginPath();
+    c.moveTo(2, 31); c.lineTo(31, 2); c.lineTo(765, 2);
+    c.lineTo(765, 353); c.lineTo(736, 382); c.lineTo(2, 382); c.closePath();
+    const wash = c.createLinearGradient(90, 0, 580, 384);
+    wash.addColorStop(0, "#0a2249ee");
+    wash.addColorStop(0.4, "#0b4161eb");
+    wash.addColorStop(0.8, "#071d38f7");
+    c.fillStyle = wash; c.fill();
+    c.lineWidth = 4; c.strokeStyle = "#62d6ff"; c.stroke();
+    c.clip();
+    for (let i = 0; i < 384; i += 7) {
+      c.fillStyle = "#a3e9ff0b"; c.fillRect(0, i, 768, 2);
     }
-    c.restore();
-    c.textAlign = "center";
-    c.fillStyle = "#ffedbf";
-    c.font = "bold 35px monospace";
-    c.fillText("HEAT", 0, -83);
-    c.fillStyle = accent;
-    c.font = "bold 108px monospace";
-    c.fillText(heat + "%", 0, 33);
+    c.fillStyle = "#74dffc";
+    c.fillRect(38, 70, 690, 2);
+    c.fillRect(37, 3, 161, 5);
     c.font = "bold 32px monospace";
-    c.fillText(isolated ? "INDEPENDENT" : "SHARED", 0, 110);
+    draw(c, data);
     c.restore();
     map.needsUpdate = true;
   };
 }
 
-function receiver(m: Model) {
-  const hub = group(m.root, 0, 2.18, -2.6);
-  const ring = (r: number, tube: number, z: number, color: number, lit = false) =>
-    m.part(hub, color, 0, 0, z, new T.TorusGeometry(r, tube, 8, 64), lit);
-  m.part(hub, enamel, 0, 0, 0.07, new T.CylinderGeometry(1.51, 1.57, 0.3, 64)).rotation.x = quarterTurn;
-  ring(1.5, 0.05, 0.2, gold, true);
-  ring(1.23, 0.15, 0.26, copper);
-  ring(1.09, 0.042, 0.31, light, true);
-  ring(0.8, 0.1, 0.37, copper);
-  ring(0.645, 0.071, 0.49, cream);
-  for (let i = 0; i < 24; i++) {
-    const coil = group(hub, 0, 0, 0);
-    coil.rotation.z = i * Math.PI / 12;
-    m.box(coil, ink, 0, 1.23, 0.31, 0.195, 0.48, 0.28, 0.043);
-    for (let j = -1; j <= 1; j++) m.box(coil, copper, j * 0.069, 1.23, 0.44, 0.05, 0.45, 0.062);
-    m.box(coil, i % 3 ? enamel : orange, 0, 0.9, 0.35, 0.14, 0.39, 0.24).rotation.z = -0.24;
-    m.strip(coil, aqua, 0, 0.941, 0.48, 0.061, 0.104, 0.015);
+function thermal(c: Context, { heat }: Readouts) {
+  c.fillText("THERMAL BUFFER", 37, 53);
+  c.fillText("36 MJ", 620, 53);
+  c.fillStyle = heat > 60 ? "#ffc570" : "#c3faff";
+  c.font = "bold 132px monospace";
+  c.textAlign = "right";
+  c.fillText(heat + "%", 728, 205);
+  c.textAlign = "left";
+  c.font = "bold 36px monospace";
+  c.fillText(heat > 60 ? "UNCERTAINTY ×2" : "RECEIVER HEAT", 37, 185);
+  c.font = "29px monospace";
+  c.fillText("0", 40, 350); c.fillText("60", 438, 350); c.fillText("100%", 660, 350);
+  for (let j = 0; j < 50; j++) {
+    const color = j * 2 >= 60 ? "#ffc570" : "#87f4ff";
+    c.fillStyle = j * 2 < heat ? color : color + "33";
+    c.fillRect(40 + 13.79 * j, 249, 10, 57);
   }
-  const updateHeat = heatDial(m, hub);
-  const clocks = [-1, 1].map(s => {
-    const ref = group(hub, s * 2.29, 0, 0);
-    m.box(ref, enamel, 0, 0, 0, 1.3, 2.73, 0.24, 0.1);
-    badge(ref, s < 0 ? "SHARED" : "INDEPENDENT", 0, 0.87, 0.125, 1.21);
-    m.part(ref, copper, 0, 0, 0.16, new T.CylinderGeometry(0.5, 0.55, 0.24, 32)).rotation.x = quarterTurn;
-    m.part(ref, cream, 0, 0, 0.29, new T.CylinderGeometry(0.46, 0.46, 0.025, 40)).rotation.x = quarterTurn;
-    for (let i = 0; i < 12; i++) {
-      const mark = group(ref, 0, 0, 0.304);
-      mark.rotation.z = i * Math.PI / 6;
-      m.box(mark, ink, 0, 0.38, 0, 0.031, i % 3 ? 0.05 : 0.098, 0.011);
-    }
-    // Moving clock hands and path indicators stay separate from the baked mesh.
-    const hands = [0.21, 0.31].map((length, i) => {
-      const hand = new T.Mesh(new T.BoxGeometry(i ? 0.023 : 0.043, length, 0.017).translate(0, length / 2, 0),
-        new T.MeshBasicMaterial({ color: i ? orange : ink }));
-      hand.position.z = 0.33 + 0.02 * i;
-      ref.add(hand);
-      return hand;
-    });
-    const route = new T.Mesh(new T.TorusGeometry(0.511, 0.025, 6, 32), new T.MeshBasicMaterial());
-    route.position.z = 0.24;
-    ref.add(route);
-    for (const dy of [-0.12, 0.12]) {
-      m.box(ref, copper, -s * 0.64, dy, 0.167, 0.38, 0.107, 0.11);
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = s * (2.03 + i * 0.26);
-      pipe(m, hub, i === 1 ? orange : copper, 0.072, [[x, -0.61, 0.05], [x, -0.72, 0.32],
-        [x, -1, 0.36], [x, -1.67, 0.36], [x, -1.92, 0.03], [x, -1.92, -0.22]]);
-      m.box(hub, ink, x, -1.104, 0.421, 0.09, 0.592, 0.104);
-      m.strip(hub, aqua, x, -1.104, 0.476, 0.034, 0.494, 0.012);
-    }
-    m.box(ref, ink, 0, -0.75, 0.24, 0.89, 0.13, 0.47, 0.04);
-    m.box(ref, ink, 0, -1.53, 0.38, 1.04, 0.226, 0.29, 0.065);
-    badge(ref, "COOLANT", 0, -1.53, 0.527, 0.97);
-    return ({ time, isolated }: Readouts) => {
-      const [hour, minute] = time.split(":").map(Number);
-      hands[0].rotation.z = -(hour + minute / 60) * Math.PI / 6;
-      hands[1].rotation.z = -minute * Math.PI / 30;
-      route.material.color.setHex(isolated === (s > 0) ? aqua : ink);
-    };
+  c.fillStyle = "#ffbe62";
+  c.fillRect(449, 234, 3, 77);
+}
+
+function power(c: Context, { isolated, time, activePower }: Readouts) {
+  c.fillText("RANGING POWER", 37, 53); c.fillText(time, 620, 53);
+  c.fillStyle = "#cffaff";
+  c.font = "bold 126px monospace"; c.fillText(activePower + " kW", 36, 199);
+  c.font = "bold 32px monospace"; c.fillText("ACTIVE TEST", 509, 185);
+  for (const [i, label] of ["SHARED CLOCK", "INDEPENDENT"].entries()) {
+    const selected = isolated === !!i;
+    c.fillStyle = selected ? "#58e9ff" : "#5a7f98";
+    c.fillRect(40, 234 + i * 66, 688, 5);
+    c.fillText(label, 40, 281 + i * 66);
+    c.fillText(selected ? "LINKED" : "UNLINKED", 575, 281 + i * 66);
+  }
+}
+
+function tracePlot(c: Context, { trace, watch }: Readouts) {
+  c.fillText("LATEST TRACE", 37, 53);
+  c.fillText("WATCH " + watch, 538, 53);
+  c.font = "bold 38px monospace";
+  c.fillStyle = "#d0fbff"; c.fillText("PEAK  " + Math.max(...trace) + " m", 36, 121);
+  c.lineWidth = 7; c.beginPath();
+  trace.forEach((v, i) => c.lineTo(51 + i * 95, 292 - v * 12));
+  c.stroke();
+  trace.forEach((v, i) => {
+    const x = 51 + i * 95;
+    c.fillStyle = "#7cdafe"; c.fillText(String(i + 1), x - 12, 351);
+    c.fillStyle = "#9af6ff3f"; c.fillRect(x - 1, 130, 2, 179);
+    c.fillStyle = "#ccfbff"; c.fillRect(x - 7, 285 - v * 12, 14, 14);
   });
-  const panel = group(m.root, 0, 0, -1.57);
-  m.pool(panel, 0, 0.96, 0, 0.015, 0, 5.5, 2.5).rotation.x = -quarterTurn;
-  m.box(panel, ink, 0, 0.47, -0.1, 2.35, 0.94, 0.85, 0.11);
-  m.box(panel, orange, 0, 0.95, 0, 2.6, 0.21, 0.85, 0.085);
-  m.strip(panel, gold, 0, 0.165, 0.328, 2.1, 0.018, 0.019);
-  m.pool(panel, gold, 0.32, 0, 0.016, 0.43, 3.1, 0.92).rotation.x = -quarterTurn;
-  m.box(panel, enamel, 0, 1.05, -0.04, 2.44, 0.061, 0.65, 0.028);
-  badge(panel, "RANGE RECEIVER", 0, 1.087, -0.01, 1.29).rotation.x = -quarterTurn;
+}
+
+// Paired emitter heads, an exposed double winding and a transparent sleeve.
+// The central column is visible end-to-end from either service aisle.
+function receiver(m: Model): Update {
+  const hub = group(m.root, 0, 2.03, -1.48);
+  m.pool(hub, 0, 1, 0, -2.016, 0, 5, 4.36).rotation.x = -quarter;
   for (const s of [-1, 1]) {
-    m.box(panel, enamel, s * 0.54, 0.54, 0.326, 1.05, 0.54, 0.069, 0.034);
-    for (let i = 0; i < 5; i++) {
-      m.box(panel, ink, s * 0.59, 0.404 + 0.067 * i, 0.362, 0.64, 0.028, 0.014);
+    for (const [level, radius, depth, color] of [
+      [1.951, 1.24, 0.18, graphite], [1.778, 1.18, 0.18, silver], [1.55, 0.94, 0.32, slate],
+      [1.368, 0.97, 0.038, blue], [1.308, 0.94, 0.076, graphite], [1.205, 1, 0.13, cream],
+      [1.1, 0.91, 0.079, graphite], [1.047, 0.83, 0.036, cyan], [0.979, 0.77, 0.102, slate],
+      [0.899, 0.62, 0.054, silver], [0.837, 0.44, 0.074, graphite], [0.78, 0.36, 0.037, cyan],
+    ]) {
+      m.part(hub, color, 0, s * level, 0, new T.CylinderGeometry(radius, radius, depth, 48), color === cyan || color === blue);
     }
-    m.box(panel, cream, s * 0.132, 0.54, 0.374, 0.042, 0.197, 0.047);
-    for (let i = 0; i < 3; i++) {
-      m.part(panel, cream, s * (0.76 + 0.158 * i), 1.125, -0.11, new T.CylinderGeometry(0.055, 0.066, 0.089, 16));
-      m.strip(panel, i ? aqua : gold, s * (0.76 + 0.158 * i), 1.084, 0.111, 0.12, 0.01, 0.069);
+    for (let i = 0; i < 24; i++) {
+      const rib = group(hub, 0, s * 1.545, 0);
+      rib.rotation.y = Math.PI * i / 12;
+      m.box(rib, graphite, 0, 0, 0.969, 0.168, 0.309, 0.12);
+      m.strip(rib, i % 6 ? cyan : amber, 0, 0, 1.031, 0.04, 0.176, 0.01);
+      if (i % 3) continue;
+      m.box(rib, pearl, 0, -s * 0.13, 1.058, 0.228, 0.69, 0.134, 0.048).rotation.x = s * 0.231;
+      m.box(rib, graphite, 0, -s * 0.07, 1.128, 0.127, 0.315, 0.05).rotation.x = s * 0.231;
+      m.strip(rib, light, 0, -s * 0.066, 1.157, 0.046, 0.203, 0.011).rotation.x = s * 0.231;
     }
+    for (const x of [-1, 1]) {
+      const clamp = group(hub, x * 0.91, s * 1.01, 0.332);
+      m.box(clamp, graphite, 0, 0, 0, 0.27, 0.88, 0.42, 0.067);
+      m.box(clamp, ivory, 0, 0, 0.191, 0.268, 0.716, 0.163, 0.07);
+      for (let j = 0; j < 3; j++) {
+        m.box(clamp, slate, 0, (j - 1) * 0.067, 0.276, 0.133, 0.023, 0.013);
+      }
+    }
+    const coil = Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40;
+      return [s * 0.412 * Math.cos(t * 4 * Math.PI), (t - 0.5) * 1.86, s * 0.412 * Math.sin(t * 4 * Math.PI)];
+    });
+    pipe(m, hub, s < 0 ? cyan : blue, 0.027, coil, true);
+    m.part(hub, silver, s * 0.908, 0, 0.334, new T.CylinderGeometry(0.084, 0.084, 1.2, 16));
+    m.strip(hub, blue, s * 0.908, 0, 0.422, 0.039, 1.2, 0.016);
+    m.part(hub, graphite, 0, s * 0.793, 0, new T.CylinderGeometry(0.708, 0.708, 0.047, 44, 1, true));
   }
-  return (data: Readouts) => {
-    updateHeat(data);
-    clocks.forEach(update => update(data));
+  const sleeve = texture(1024, 512, c => {
+    c.fillStyle = "#3da8ff32"; c.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 8; i++) {
+      const shine = c.createLinearGradient(128 * i, 0, 128 * i + 116, 0);
+      shine.addColorStop(0, "#d4ffff61"); shine.addColorStop(0.24, "#abf5ff20"); shine.addColorStop(1, "#7ff3ff00");
+      c.fillStyle = shine; c.fillRect(128 * i, 0, 116, 512);
+      c.fillStyle = "#d5fbffda";
+      for (let k = 0; k < 64; k++) c.fillRect(128 * i, k * 8, k % 8 ? 5 : 13, 1.5);
+    }
+    for (const y of [37, 44, 463, 470]) c.fillRect(0, y, 1024, 2);
+  });
+  hub.add(new T.Mesh(new T.CylinderGeometry(0.692, 0.692, 1.912, 48, 1, true, Math.PI / 8),
+    new T.MeshBasicMaterial({ map: sleeve, transparent: true, depthWrite: false })));
+  const plasma = new T.Mesh(new T.CylinderGeometry(0.221, 0.221, 1.59, 24), new T.MeshBasicMaterial());
+  const glow = m.pool(hub, cyan, 0.58, 0, 0, 0.387, 2.3, 3.16);
+  const lamp = new T.PointLight(cyan, 3.3, 3.48);
+  lamp.position.set(0, 0, 0.39);
+  hub.add(plasma, lamp);
+  for (let i = -5; i <= 5; i++) {
+    m.part(hub, graphite, 0, i * 0.136, 0, new T.CylinderGeometry(0.235, 0.235, 0.034, 24, 1, true));
+  }
+  return ({ heat }) => {
+    const hot = heat > 60;
+    lamp.color.setHex(hot ? amber : cyan);
+    glow.material.color.copy(lamp.color);
+    plasma.material.color.setHex(hot ? 0xffbd69 : 0x9af5ff);
   };
 }
 
-function scout(m: Model, bench: T.Group) {
-  // Recovered scouts sit on their charging cradle between flights.
-  const craft = group(bench, -0.26, 1.35, 0);
-  m.part(craft, ink, 0, -0.29, 0, new T.CylinderGeometry(0.36, 0.42, 0.18, 24));
-  m.part(craft, aqua, 0, -0.21, 0, new T.CylinderGeometry(0.37, 0.37, 0.033, 24), true);
-  m.box(craft, orange, 0, 0, 0, 0.64, 0.45, 0.82, 0.19);
-  m.box(craft, cream, 0, 0, -0.087, 0.68, 0.49, 0.39, 0.143);
-  m.box(craft, ink, 0, 0.251, -0.08, 0.17, 0.076, 0.15, 0.024);
-  m.strip(craft, gold, 0, 0.3, -0.08, 0.074, 0.029, 0.069);
-  for (const [radius, z, color] of [[0.175, 0.41, ink], [0.139, 0.44, aqua], [0.093, 0.454, 0x113361]]) {
-    m.part(craft, color, 0, 0, z, new T.CylinderGeometry(radius, radius, 0.056, 24), color === aqua).rotation.x = quarterTurn;
+function circuit(m: Model, s: number): Update {
+  const rack = group(m.root, s * 2.04, 0, -1.92);
+  m.box(rack, graphite, 0, 2.06, -0.431, 1.83, 4.09, 0.76, 0.071);
+  m.box(rack, slate, 0, 2.1, -0.069, 1.34, 3.36, 0.24, 0.09);
+  for (const edge of [-1, 1]) {
+    m.box(rack, ivory, edge * 0.78, 2.14, 0.05, 0.172, 3.47, 0.294, 0.07);
+    m.strip(rack, light, edge * 0.78, 2.576, 0.205, 0.034, 1.06, 0.016);
   }
-  m.pool(craft, aqua, 0.38, 0, 0, 0.491, 0.8, 0.8);
-  for (const s of [-1, 1]) {
-    m.box(craft, ink, s * 0.57, 0, -0.085, 0.58, 0.066, 0.49);
-    for (let i = 0; i < 4; i++) {
-      m.box(craft, 0x4870a5, s * (0.387 + i * 0.087), 0.034, -0.085, 0.073, 0.008, 0.421);
+  for (const y of [0.36, 3.55]) {
+    m.box(rack, pearl, 0, y, 0, 1.59, 0.45, 0.56, 0.091);
+    for (let j = -7; j <= 7; j++) {
+      m.box(rack, graphite, 0.089 * j, y, 0.278, 0.039, 0.213, 0.024).rotation.z = -0.37;
     }
-    m.part(craft, cream, s * 0.82, 0, 0, new T.CylinderGeometry(0.117, 0.118, 0.54, 12)).rotation.x = quarterTurn;
-    m.part(craft, orange, s * 0.82, 0, 0.178, new T.CylinderGeometry(0.12, 0.12, 0.09, 12)).rotation.x = quarterTurn;
-    m.part(craft, ink, s * 0.82, 0, 0.25, new T.CylinderGeometry(0.078, 0.106, 0.128, 12)).rotation.x = quarterTurn;
-    m.strip(craft, aqua, s * 0.82, 0, 0.318, 0.085, 0.018, 0.009);
   }
-  badge(bench, "SCOUT BAY", 0.884, 0.977, 0.181, 0.63).rotation.x = -quarterTurn;
+  const rails = [-1, 1].map(edge => {
+    const offset = edge * 0.33;
+    for (const j of [-1, 1]) {
+      const x = offset + j * 0.131;
+      m.part(rack, silver, x, 1.93, 0.193, new T.CylinderGeometry(0.067, 0.067, 2.75, 12));
+      for (const y of [0.667, 1.341, 1.43, 2.991, 3.085]) {
+        m.part(rack, graphite, x, y, 0.193, new T.CylinderGeometry(0.089, 0.089, 0.064, 12));
+      }
+    }
+    const conduit = new T.Mesh(new T.CylinderGeometry(0.049, 0.049, 2.791, 12), new T.MeshBasicMaterial());
+    conduit.position.set(offset, 1.93, 0.253);
+    rack.add(conduit);
+    return conduit;
+  });
+  for (const y of [0.82, 1.02, 3.116, 3.268]) {
+    pipe(m, rack, y < 1 ? teal : slate, 0.067, [[0, y, 0.11], [-s * 0.21, y, 0.39],
+      [-s * 0.72, y, 0.449], [-s * 0.91, y, 0.36], [-s * 1.23, y, 0.34]]);
+  }
+  const face = group(rack, 0, 2.618, 0.597);
+  face.rotation.y = -s * 0.163;
+  m.box(face, graphite, 0, -0.072, -0.135, 1.433, 0.77, 0.106, 0.052);
+  m.strip(face, cyan, 0, -0.469, -0.056, 1.291, 0.025, 0.175);
+  const update = display(face, 0, 0, 0.063, 1.591, 0.857, s < 0 ? thermal : power);
+  m.pool(face, cyan, 0.28, 0, -0.456, 0.063, 2, 0.42);
+  return data => {
+    rails.forEach((rail, i) => {
+      const color = s < 0 ? data.heat > 60 ? amber : cyan : data.isolated === !!i ? cyan : graphite;
+      rail.material.color.setHex(color);
+    });
+    update(data);
+  };
 }
 
-function manual(m: Model, bench: T.Group) {
-  const book = group(bench, 0.29, 1.225, -0.02);
-  book.rotation.x = -0.69;
-  m.box(bench, walnut, 0.29, 1.117, -0.243, 0.47, 0.296, 0.105, 0.035);
-  m.box(book, orange, 0, 0, 0, 1.037, 0.73, 0.062, 0.023);
+function consoleBase(m: Model, x: number, z: number, angle: number) {
+  const base = group(m.root, x, 0, z);
+  base.rotation.y = angle;
+  m.pool(base, 0, 1, 0, 0.017, 0, 3.95, 2.21).rotation.x = -quarter;
+  m.box(base, graphite, 0, 0.085, 0, 1.51, 0.17, 0.785, 0.08);
+  m.box(base, silver, 0, 0.172, 0, 1.38, 0.107, 0.692, 0.046);
+  m.box(base, slate, 0, 0.484, -0.109, 0.658, 0.64, 0.362, 0.08);
+  m.box(base, graphite, 0, 0.437, 0.075, 0.373, 0.35, 0.031);
+  for (let j = -2; j <= 2; j++) {
+    m.strip(base, j ? blue : cyan, j * 0.048, 0.433, 0.094, 0.021, 0.258, 0.01);
+  }
   for (const s of [-1, 1]) {
-    const page = group(book, s * 0.244, 0, 0.061);
-    page.rotation.y = -s * 0.077;
-    m.box(page, cream, 0, 0, 0, 0.48, 0.678, 0.074, 0.022);
-    const map = texture(336, 480, c => {
-      c.fillStyle = "#ffedc6";
-      c.fillRect(0, 0, 336, 480);
-      c.fillStyle = "#993e24";
-      c.font = "bold 31px monospace";
-      c.fillText(s < 0 ? "FIELD MANUAL" : "ACTIVE RANGE", 24, 56);
-      c.fillRect(24, 72, 288, 4);
-      c.strokeStyle = c.fillStyle = "#214547";
-      c.font = "bold 20px monospace";
-      c.fillText(s < 0 ? "01   RECEIVER" : "02   CLOCK PATHS", 26, 112);
-      c.lineWidth = 4;
-      for (const r of [36, 71, 89]) {
-        c.beginPath();
-        if (s < 0) c.arc(166, 249, r, 0, 2 * Math.PI);
-        else c.ellipse(166, 249, r + 21, 43, r / 17, 0, 2 * Math.PI);
-        c.stroke();
-      }
-      c.fillText(s < 0 ? "Above 60% heat" : "Shared bus", 26, 396);
-      c.fillText(s < 0 ? "uncertainty doubles." : "Independent supply", 26, 431);
-      if (s > 0) {
-        c.fillText("84 kW", 251, 396);
-        c.fillText("96 kW", 251, 431);
-      }
-    });
-    decal(page, map, 0, 0, 0.039, 0.459, 0.65);
+    const brace = group(base, s * 0.547, 0.474, 0.093);
+    brace.rotation.z = -s * 0.446;
+    m.box(brace, ivory, 0, 0, 0, 0.217, 0.738, 0.436, 0.071);
+    m.box(brace, graphite, 0, 0, 0.215, 0.091, 0.444, 0.031);
+    m.strip(brace, light, 0, 0, 0.232, 0.033, 0.301, 0.008);
+    m.strip(base, cyan, s * 0.51, 0.096, 0.397, 0.302, 0.016, 0.011);
   }
-  // A pool of light over the reading stand, spare wire and a tea mug.
-  pipe(m, bench, copper, 0.024, [[-0.54, 0.96, -0.33], [-0.54, 1.62, -0.33],
-    [-0.48, 1.79, -0.29], [-0.21, 1.79, -0.19], [-0.15, 1.7, -0.19]]);
-  m.part(bench, orange, -0.15, 1.68, -0.19, new T.CylinderGeometry(0.076, 0.156, 0.135, 20));
-  m.part(bench, light, -0.15, 1.61, -0.19, new T.CylinderGeometry(0.144, 0.144, 0.012, 20), true);
-  const reading = new T.PointLight(0xffcd81, 0.52, 1.35);
-  reading.position.set(-0.15, 1.56, -0.187);
-  bench.add(reading);
-  for (const y of [0.979, 1.153]) {
-    m.part(bench, ink, -0.911, y, -0.11, new T.CylinderGeometry(0.142, 0.142, 0.021, 20));
+  m.box(base, graphite, 0, 0.784, 0, 1.756, 0.167, 0.808, 0.082);
+  m.box(base, pearl, 0, 0.886, 0, 1.942, 0.161, 1.021, 0.08);
+  m.box(base, ink, 0, 0.959, 0, 1.821, 0.053, 0.921, 0.024);
+  m.strip(base, cyan, 0, 0.802, 0.427, 1.465, 0.02, 0.06);
+  m.pool(base, cyan, 0.25, 0, 0.791, 0.491, 2.12, 0.271);
+  return base;
+}
+
+function manual(m: Model, base: T.Group): Update {
+  m.box(base, slate, 0, 1.021, -0.084, 1.594, 0.071, 0.197, 0.034);
+  m.strip(base, cyan, 0, 1.057, -0.084, 1.41, 0.015, 0.047);
+  m.pool(base, blue, 0.53, 0, 1.114, -0.084, 2.33, 0.513);
+  for (let i = -7; i <= 7; i++) {
+    m.strip(base, i % 4 ? teal : cyan, 0.091 * i, 0.99, 0.199, 0.066, 0.009, 0.112);
   }
-  m.part(bench, copper, -0.911, 1.064, -0.11, new T.CylinderGeometry(0.112, 0.112, 0.159, 20));
-  m.part(bench, cream, -0.494, 1.04, 0.208, new T.CylinderGeometry(0.063, 0.055, 0.14, 16));
-  m.part(bench, walnut, -0.494, 1.111, 0.208, new T.CylinderGeometry(0.057, 0.057, 0.003, 16));
-  m.part(bench, cream, -0.562, 1.04, 0.208, new T.TorusGeometry(0.036, 0.009, 6, 16));
+  return display(base, 0, 1.404, -0.106, 1.422, 0.713, (c, data) => {
+    c.fillText("FIELD MANUAL", 37, 53);
+    c.fillText("RANGING", 560, 53);
+    c.lineWidth = 3;
+    c.strokeStyle = "#82eaff";
+    for (let i = -4; i <= 4; i++) {
+      const r = Math.abs(i) > 2 ? 110 : 67;
+      c.beginPath(); c.ellipse(174, 219 + i * 24, r, 23, 0, 0, tau); c.stroke();
+    }
+    c.fillStyle = "#ddfaff";
+    c.font = "bold 30px monospace";
+    c.fillText("RECEIVER", 340, 133);
+    c.font = "28px monospace";
+    c.fillText("Clock", 340, 187); c.fillText(data.isolated ? "Independent" : "Shared", 530, 187);
+    c.fillText("Active", 340, 235); c.fillText(data.activePower + " kW", 530, 235);
+    c.fillStyle = "#ffc780";
+    c.fillText("Above 60% heat", 340, 301);
+    c.fillText("uncertainty doubles.", 340, 339);
+  }, -0.13);
+}
+
+function scout(m: Model, base: T.Group): Update {
+  const drone = group(base, 0, 1.367, -0.043);
+  m.part(drone, slate, 0, -0.319, 0, new T.CylinderGeometry(0.298, 0.39, 0.127, 8));
+  m.part(drone, graphite, 0, -0.247, 0, new T.CylinderGeometry(0.281, 0.278, 0.109, 12));
+  const cradle = new T.Mesh(new T.CylinderGeometry(0.311, 0.315, 0.031, 28), new T.MeshBasicMaterial());
+  cradle.position.y = -0.256;
+  drone.add(cradle);
+  m.box(drone, pearl, 0, 0, 0, 0.493, 0.444, 0.668, 0.163);
+  m.box(drone, slate, 0, 0, -0.023, 0.526, 0.472, 0.114, 0.055);
+  for (const [radius, z, color] of [[0.188, 0.338, graphite], [0.149, 0.37, silver],
+    [0.131, 0.389, ink], [0.091, 0.414, cyan], [0.064, 0.43, 0x083366]]) {
+    m.part(drone, color, 0, 0, z, new T.CylinderGeometry(radius, radius, 0.04, 24), color === cyan).rotation.x = quarter;
+  }
+  m.pool(drone, blue, 0.56, 0, 0, 0.46, 0.63, 0.63);
+  for (const s of [-1, 1]) {
+    const wing = group(drone, s * 0.418, 0.067, -0.06);
+    wing.rotation.z = s * 0.368;
+    m.box(wing, graphite, 0, 0, 0, 0.57, 0.132, 0.244, 0.045);
+    m.box(wing, ivory, 0, 0.066, 0, 0.51, 0.109, 0.31, 0.039);
+    for (const x of [-0.05, 0.05]) m.strip(wing, blue, x, 0, 0.13, 0.047, 0.036, 0.017);
+    const pod = group(wing, s * 0.268, 0, 0);
+    for (const [r, z, d, color] of [[0.171, -0.07, 0.452, slate], [0.173, 0.018, 0.196, pearl],
+      [0.152, 0.171, 0.052, ink], [0.115, 0.206, 0.034, cyan], [0.093, 0.223, 0.027, graphite]]) {
+      m.part(pod, color, 0, 0, z, new T.CylinderGeometry(r, r, d, 8), color === cyan).rotation.x = quarter;
+    }
+    m.box(pod, ivory, 0, 0.162, 0, 0.066, 0.036, 0.328);
+    m.strip(pod, amber, 0, 0.181, 0.073, 0.041, 0.006, 0.1);
+    m.box(base, silver, s * 0.636, 1.186, -0.067, 0.162, 0.409, 0.226, 0.053);
+  }
+  const status = display(base, 0, 1.072, 0.356, 0.701, 0.191, (c, data) => {
+    c.fillText("SCOUT BAY", 38, 51);
+    c.fillStyle = data.scoutRecovered ? "#ffc780" : "#baffff";
+    c.font = "bold 96px monospace";
+    c.fillText(data.scoutRecovered ? "RECHARGING" : "DOCKED", 42, 254);
+  }, -0.549);
+  return data => {
+    cradle.material.color.setHex(data.scoutRecovered ? amber : cyan);
+    status(data);
+  };
 }
 
 export function workroom(m: Model): RoomPlan {
   shell(m);
-  const update = receiver(m);
-  const spots: RoomPlan["spots"] = [{ id: "receiver", x: 0, y: 1.24, z: -1.45 }];
+  const updates = [receiver(m), circuit(m, -1), circuit(m, 1)];
+  const spots: RoomPlan["spots"] = [];
   const solids: RoomPlan["solids"] = [
-    { x: 0, z: -2.47, width: 6.5, depth: 1.07 },
-    { x: 0, z: -1.57, width: 2.6, depth: 0.85 },
+    { x: 0, z: -2.02, width: 6.7, depth: 1.96 },
+    { x: 0, z: -1.48, width: 2.48, depth: 2.48 },
   ];
-  for (const s of [-1, 1]) {
-    const x = s * 2.71, z = 1.21, angle = -s * 0.39;
-    const bench = group(m.root, x, 0, z);
-    bench.rotation.y = angle;
-    m.pool(bench, 0, 1, 0, 0.014, 0, 5.1, 2.58).rotation.x = -quarterTurn;
-    m.box(bench, ink, 0, 0.105, 0, 2.22, 0.21, 0.86, 0.045);
-    m.box(bench, enamel, 0, 0.523, 0, 2.32, 0.666, 0.91, 0.062);
-    m.box(bench, oak, 0, 0.891, 0, 2.48, 0.14, 1.09, 0.062);
-    m.box(bench, ink, 0, 0.961, 0, 2.31, 0.017, 0.95);
-    m.strip(bench, light, 0, 0.177, 0.435, 2.08, 0.018, 0.021);
-    for (const col of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const y = 0.302 + i * 0.199;
-        m.box(bench, i === 2 ? orange : 0x347678, col * 0.553, y, 0.459, 1.063, 0.18, 0.038);
-        m.box(bench, ink, col * 0.553, y, 0.503, 0.35, 0.039, 0.057);
-      }
+  for (const side of [-1, 0, 1]) {
+    const x = side * 2.33, z = side ? 0.832 : 0.368, angle = -side * 0.35;
+    const base = consoleBase(m, x, z, angle);
+    const id = side === 0 ? "receiver" : side < 0 ? "manual" : "scout";
+    if (id === "receiver") {
+      const tilt = -0.772;
+      m.box(base, graphite, 0, 1.166, 0, 1.398, 0.665, 0.118, 0.047).rotation.x = tilt;
+      updates.push(display(base, 0, 1.213, 0.049, 1.322, 0.598, tracePlot, tilt));
+    } else {
+      const unit = group(base, -side * 0.087, 0, 0);
+      updates.push(id === "manual" ? manual(m, unit) : scout(m, unit));
     }
-    if (s < 0) manual(m, bench);
-    else scout(m, bench);
-    solids.push({ x, z, width: 2.48, depth: 1.09, angle });
-    const center = bench.localToWorld(new T.Vector3(-s * 0.285, 1.6, 0.09));
-    spots.push({ id: s < 0 ? "manual" : "scout", x: center.x, y: center.y, z: center.z });
+    const center = base.localToWorld(new T.Vector3(-side * 0.256, side ? 1.611 : 1.423, 0.059));
+    spots.push({ id, x: center.x, y: center.y, z: center.z });
+    solids.push({ x, z, width: 1.94, depth: 1.021, angle });
   }
-  return { spots, solids, update };
+  return { spots, solids, update(data) { updates.forEach(update => update(data)); } };
 }

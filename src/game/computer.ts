@@ -55,6 +55,9 @@ function analysis(view: View, question: string): Reply {
 export function answerComputer(view: View, input: string): Reply {
   const q = input.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const latest = view.evidence.at(-1)!;
+  if (/\b(captain|captains|office|ready room|study)\b/.test(q)) {
+    return { text: "The captain’s room is to starboard on Deck 01. From the bridge entrance press B to face the doors and walk forward. The desk opens Command, and the archive holds our research library.", station: "directory" };
+  }
   if (/\b(lift|elevator|decks?|directory|ship map|find the lounge|get to the lounge|where( is|s) the lounge)\b/.test(q)) {
     return { text: "Press L to face the lift. Walk inside and press E to choose a deck. The bridge is on Deck 01, engineering on 02, your quarters on 03 and the lounge on Deck 04. M opens the directory from anywhere.", station: "directory" };
   }
@@ -125,7 +128,7 @@ export function answerComputer(view: View, input: string): Reply {
     return { text: "Look between the desks toward the forward window. When I speak, you’ll see the rings above the pedestal light up. Press C to call me." };
   }
   if (/\b(bridge|tour|show me around|where can i go|what is this place)\b/.test(q)) {
-    return { text: "Our four bridge desks can take you to any station. I’m by the forward window. Use the aft lift or press M to visit engineering, your quarters and the observation lounge.", station: "directory" };
+    return { text: "Our four bridge desks can take you to any station. I’m by the forward window. Press B to face the captain’s room to starboard. Use the aft lift or press M to visit engineering, your quarters and the observation lounge.", station: "directory" };
   }
   if (/\b(who am i|my job|my role)\b/.test(q)) {
     return { text: "You’re the officer on watch aboard Meridian. I can bring you the evidence. You decide what to tell Kepler.", station: "briefing" };

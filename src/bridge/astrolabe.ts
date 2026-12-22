@@ -1,5 +1,5 @@
 import * as T from "three";
-import { cocoa, cream, light, oak, walnut } from "./interior";
+import { amber, cream, cyan, graphite, light, pearl, slate } from "./finishes";
 import { podium } from "./locations";
 import { group, Model, texture } from "./model";
 
@@ -10,28 +10,31 @@ export function astrolabe(m: Model) {
   const drum = (y: number, top: number, bottom: number, h: number, color: number, lit = false) =>
     m.part(base, color, 0, y, 0, new T.CylinderGeometry(top, bottom, h, 64), lit);
   m.pool(base, 0, 0.93, 0, 0.017, 0, 2.21, 2.21).rotation.x = -Math.PI / 2;
-  drum(0.07, 0.46, 0.54, 0.12, walnut);
-  drum(0.14, 0.39, 0.45, 0.035, light, true);
-  drum(0.45, 0.25, 0.39, 0.6, walnut);
-  for (let i = 0; i < 40; i++) {
-    const slat = group(base, 0, 0, 0);
-    slat.rotation.y = Math.PI * i / 20;
-    m.box(slat, oak, 0, 0.45, 0.32, 0.033, 0.62, 0.04).rotation.x = -0.225;
+  drum(0.06, 0.49, 0.54, 0.12, graphite);
+  drum(0.14, 0.46, 0.49, 0.04, cyan, true);
+  drum(0.24, 0.28, 0.46, 0.165, pearl);
+  drum(0.49, 0.23, 0.25, 0.49, graphite);
+  for (let i = 0; i < 6; i++) {
+    const support = group(base, 0, 0, 0);
+    support.rotation.y = Math.PI * i / 3;
+    m.box(support, cream, 0, 0.46, 0.299, 0.22, 0.56, 0.09, 0.038).rotation.x = -0.11;
+    m.strip(support, cyan, 0, 0.48, 0.349, 0.036, 0.34, 0.012).rotation.x = -0.11;
   }
+  drum(0.73, 0.37, 0.3, 0.07, slate);
   drum(0.78, 0.495, 0.26, 0.12, cream);
-  drum(0.85, 0.51, 0.495, 0.048, cocoa);
+  drum(0.85, 0.51, 0.495, 0.048, graphite);
   drum(0.884, 0.504, 0.51, 0.021, 0x90ffef, true);
   drum(0.91, 0.483, 0.508, 0.04, cream);
-  drum(0.941, 0.4, 0.415, 0.026, walnut);
+  drum(0.941, 0.4, 0.415, 0.026, graphite);
   drum(0.96, 0.245, 0.31, 0.027, 0x7febe4, true);
   m.pool(base, 0x76ffec, 0.29, 0, 0.977, 0, 1.57, 1.57).rotation.x = -Math.PI / 2;
 
   const center = group(base, 0, podium.center, 0);
   const rings = [0.45, 0.37, 0.29].map((radius, i) => {
     const ring = new Model();
-    ring.part(ring.root, i === 1 ? 0x67ede8 : 0xffd07d, 0, 0, 0, new T.TorusGeometry(radius, 0.009, 8, 96), true);
+    ring.part(ring.root, [light, cyan, amber][i], 0, 0, 0, new T.TorusGeometry(radius, 0.009, 8, 96), true);
     if (i === 0) {
-      ring.part(ring.root, 0xb67438, 0, 0, 0, new T.TorusGeometry(radius - 0.018, 0.011, 8, 96));
+      ring.part(ring.root, slate, 0, 0, 0, new T.TorusGeometry(radius - 0.018, 0.011, 8, 96));
       for (let j = 0; j < 60; j++) {
         const axis = group(ring.root, 0, 0, 0);
         axis.rotation.z = Math.PI * j / 30;

@@ -20,9 +20,10 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | E or a label | Use nearby equipment, talk to Meridian or operate the lift |
 | M or Decks | Open the deck directory. Choose a room or press 1–4 while the directory is open |
 | F or the sliders beside a label | Assign an application to a workstation |
+| B or Captain’s room | Face the automatic doors between the bridge and the captain’s room. Walk forward to cross |
 | L or the lift icon | Turn toward the lift. Walk up to open the doors and step inside |
 | C or the glowing rings | Talk to Meridian |
-| R | Recenter in this room |
+| R | Return to the starting view on the current deck |
 | Dock or 1–6 | Bridge, Science, Engineering, Terminal, Command, Tactical |
 | Esc | Close a panel, return from a station to your room, or pause |
 | Pause button | Save, resume or turn off first-person mode |
@@ -33,12 +34,13 @@ Each of the four desks can open **Science**, **Engineering**, **Command**, **Tac
 
 ## Explore Meridian
 
-To ride the lift, face aft with **L**, walk in and use **E** or **Choose deck**. Select a destination. When the doors open, walk forward or choose **Step out**. The lift connects four separate first-person spaces. Use **Decks** anywhere to go directly to a room or use its facilities.
+To ride the lift, face aft with **L**, walk in and use **E** or **Choose deck**. Select a destination. When the doors open, walk forward or choose **Step out**. The lift connects four decks. Use **Decks** anywhere to go directly to a room or use its facilities.
 
 | Deck | Room | Things to do |
 | --- | --- | --- |
-| 01 | Bridge | Configure consoles, operate the watch stations and talk to Meridian. |
-| 02 | Engineering workroom | Check live heat and clock settings, isolate the receiver, launch a scout or read the field manual. |
+| 01 | Bridge | Configure the four desks, talk to Meridian or open Tactical and Operations from the flight plot and systems board. |
+| 01A | Captain’s room | Walk through the starboard doors. Open Command at the desk or review reports in the library. |
+| 02 | Engineering workroom | Check the receiver’s latest trace, heat, power and clock source. Isolate the receiver, launch a scout or read the field manual. |
 | 03 | Your quarters | Change the bedside lighting, read messages at the desk and open your records at the bookshelf. |
 | 04 | Observation lounge | Choose a serving for two at the fabricator, join the crew at the table or look through the telescope. |
 
@@ -74,6 +76,8 @@ Keep the domain independent of browser, UI and renderer code. Both navigation pa
 ### Room architecture
 
 [room.ts](src/bridge/room.ts) defines deck identity, dimensions, entry points and the room builder contract. Each new interior supplies its own geometry, furniture footprints and interaction points. [deck.ts](src/bridge/deck.ts) adds the common lift and chooses a builder. [index.ts](src/bridge/index.ts) shares one renderer, sky and camera, releases the previous room when the lift doors close and populates the new room with the current instrument readings. [useTravel.ts](src/ui/useTravel.ts) routes room interactions to the same station controls used by the dock. The directory also exposes room activities in terminal mode.
+
+[finishes.ts](src/bridge/finishes.ts) supplies the common palette, carpet and ceiling fixtures. The captain’s room is built in local coordinates and attached to the bridge in [deck.ts](src/bridge/deck.ts). Its furniture and interactions rotate with the room. The lift and the captain’s room use the same [sliding doors](src/bridge/doors.ts). Walking uses each door’s current opening to check clearance.
 
 Start with [the simulation guide](docs/simulation.md) for the fictional instrument equations, how to add a case and what needs save compatibility work. It contains case spoilers.
 

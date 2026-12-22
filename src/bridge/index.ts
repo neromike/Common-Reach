@@ -2,9 +2,9 @@ import * as T from "three";
 import { buildRoom } from "./deck";
 import { astrolabe } from "./astrolabe";
 import { Model } from "./model";
-import { rooms, type Room, type Preferences, type Activity } from "./room";
+import { activities, rooms, type Room, type Preferences, type Activity } from "./room";
 import type { Readouts } from "./instruments";
-import { fieldOfView, walk, walkSpeed, lift, podium, inCabin, atDoor } from "./locations";
+import { fieldOfView, walk, walkSpeed, lift, podium, office, inOffice, inCabin, atDoor } from "./locations";
 import type { Place } from "./consoles";
 import { createOrbit } from "./orbit";
 
@@ -23,7 +23,7 @@ function disposeMeshes(parent: T.Object3D) {
   });
 }
 
-export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[]) => void,
+export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[], captain: boolean) => void,
   onUse: (id: Station) => void, initial: Room) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) return null;
@@ -45,12 +45,12 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   const projection = base.bake();
   projection.visible = initial === "bridge";
   const orbit = createOrbit(requestFrame);
-  const sun = new T.DirectionalLight(0xffedd6, 1.42);
+  const sun = new T.DirectionalLight(0xfff9ef, 1.3);
   sun.position.set(-0.62, 1, -0.48);
-  const ambient = new T.HemisphereLight(0xfff5e9, 0xe6c4af, 1.55);
+  const ambient = new T.HemisphereLight(0xfffbf6, 0xc6d0dc, 1.65);
   scene.add(orbit.sky, projection, room.deck, sun, ambient);
-  for (const [x, y, z] of [[-3, 3.8, 0], [3, 3.8, 0], [0, 3.8, lift.z - 2], [0, 2.8, lift.z + 1.45]]) {
-    const light = new T.PointLight(0xffe2b2, 9, 6.5);
+  for (const [x, y, z] of [[12, 3.5, office.z], [-2.65, 3.49, 0], [2.65, 3.49, 0], [0, 3.8, lift.z - 2], [0, 2.8, lift.z + 1.45]]) {
+    const light = new T.PointLight(0xecf6ff, 8, 6.5);
     light.position.set(x, y, z);
     scene.add(light);
   }
@@ -71,9 +71,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
 
   function applySettings() {
     const evening = room.id === "quarters" && preferences.evening;
-    sun.intensity = evening ? 0.2 : 1.42;
-    ambient.intensity = evening ? 0.68 : 1.55;
-    ambient.color.setHex(evening ? 0xffae87 : 0xfff5e9);
+    sun.intensity = evening ? 0.2 : 1.3;
+    ambient.intensity = evening ? 0.68 : 1.65;
+    ambient.color.setHex(evening ? 0xffae87 : 0xfffbf6);
     room.plan.setLight?.(evening);
     room.plan.setMeal?.(preferences.meal);
   }
@@ -90,7 +90,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     room.plan.update?.(readouts);
     applySettings();
     if (!fromLift) spawn();
-    onFrame([]);
+    onFrame([], false);
     requestFrame();
   }
 
@@ -110,6 +110,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     const distance = ({ position }: typeof targets[number]) => position.distanceTo(eye);
     for (const target of [...targets].sort((a, b) => distance(a) - distance(b))) {
       const { id, position } = target;
+      if (inOffice(eye) !== inOffice(position)) continue;
+      // Leave the two watch boards readable from the bridge entrance.
+      if ((id === "plot" || id === "systems") && (distance(target) > 6.5 || eye.z < position.z)) continue;
       if ((id === "port" || id === "starboard") && eye.z < position.z) continue;
       if ((id === "aftLeft" || id === "aftRight") && eye.z > position.z) continue;
       if (id === "lift" && (atDoor(eye) || elevator.open > 0)) continue;
@@ -120,7 +123,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
         // Keep the controls within reach when standing directly at a screen.
         p.y = T.MathUtils.lerp(1.82, p.y, T.MathUtils.smoothstep(distance(target), 1.6, 3));
       }
-      if (room.id !== "bridge" && distance(target) < 2) {
+      if (id in activities && distance(target) < 2) {
         p.y = T.MathUtils.lerp(1.62, p.y, T.MathUtils.smoothstep(distance(target), 0.6, 2));
       }
       p.project(camera);
@@ -128,7 +131,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       const x = (p.x + 1) * canvas.clientWidth / 2, y = (1 - p.y) * canvas.clientHeight / 2;
       // Drop the more distant caption where two desks line up in perspective.
       if (output.some(m => Math.abs(m.x - x) < 191 && Math.abs(captionY(m.id, m.y) - captionY(id, y)) < 52)) continue;
-      output.push({ id, x, y, near: distance(target) < 4.95 });
+      output.push({ id, x, y, near: distance(target) < 6 });
     }
     return output;
   }
@@ -143,15 +146,23 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     ray.setFromCamera(new T.Vector2(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight), camera);
     const { elevator, anchors } = room;
     if (inCabin(camera.position)) return ray.intersectObject(elevator.panel).length ? "select" : undefined;
-    if (elevator.board && ray.intersectObject(elevator.board).length) return "directory";
-    for (const { id, display } of anchors) {
-      if (ray.intersectObject(display).length) return id;
+    const captain = inOffice(camera.position);
+    if (!captain) {
+      if (elevator.board && ray.intersectObject(elevator.board).length) return "directory";
+      for (const { id, display } of anchors) {
+        if (ray.intersectObject(display).length) return id;
+      }
+      if (room.id === "bridge" && ray.ray.intersectsSphere(orb)) return "computer";
+      if (elevator.open === 0 && ray.ray.intersectsBox(doors)) return "lift";
     }
-    if (room.id === "bridge" && ray.ray.intersectsSphere(orb)) return "computer";
-    for (const { id, x, y, z } of room.plan.spots) {
-      if (ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, y - 0.25, z), 0.5))) return id;
+    for (const spot of room.plan.spots) {
+      if (inOffice(spot) !== captain) continue;
+      if (spot.surface) {
+        if (ray.intersectObject(spot.surface).length) return spot.id;
+      } else if (ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(spot.x, spot.y - 0.25, spot.z), 0.5))) {
+        return spot.id;
+      }
     }
-    if (elevator.open === 0 && ray.ray.intersectsBox(doors)) return "lift";
   }
 
   const held = new Set<string>();
@@ -187,11 +198,13 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       const motion = new T.Vector2(axis("KeyD", "KeyA"), axis("KeyW", "KeyS")).add(input);
       motion.clampLength(0, 1).multiplyScalar(dt * walkSpeed);
       const sin = Math.sin(camera.rotation.y), cos = Math.cos(camera.rotation.y);
-      walk(camera.position, cos * motion.x - sin * motion.y, -sin * motion.x - cos * motion.y, elevator.open, room.collision);
+      walk(camera.position, cos * motion.x - sin * motion.y, -sin * motion.x - cos * motion.y,
+        elevator.open, room.collision, room.passage?.open);
       taps.clear();
     }
     const liftState = elevator.step(camera.position, dt);
-    previous = held.size || input.lengthSq() || liftState === "moving" ? time : 0;
+    const sliding = room.passage?.step(camera.position, dt);
+    previous = held.size || input.lengthSq() || sliding || liftState === "moving" ? time : 0;
     if (previous) requestFrame();
     // Leave the upper part of the screen clear at reading distance.
     canvas.classList.toggle("close-up", atDoor(camera.position) ||
@@ -199,7 +212,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     orbit.sky.position.copy(camera.position);
     renderer.render(scene, camera);
     if (liftState === "arrived" && destination) enter(destination, true);
-    else onFrame(markers());
+    else onFrame(markers(), inOffice(camera.position));
   }
 
   function stop() {
@@ -233,13 +246,23 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     camera.position.set(narrow ? -1.62 : 0, 1.65, rooms[room.id].start);
     // On a portrait screen frame the personal terminal instead of the empty aisle.
     const deskView = room.id === "quarters" && camera.aspect < 1;
-    camera.rotation.set(narrow ? -0.04 : -0.066, narrow ? -0.091 : deskView ? -0.41 : 0, 0);
+    const upright = room.id === "bridge" || room.id === "workroom";
+    camera.rotation.set(narrow ? -0.04 : upright ? 0.012 : -0.066, narrow ? -0.091 : deskView ? -0.41 : 0, 0);
     atSpawn = true;
   }
   function reset() {
     if (room.elevator.traveling) return;
     stop();
     spawn();
+    requestFrame();
+  }
+
+  function faceOffice() {
+    if (!room.passage || room.elevator.traveling || inCabin(camera.position)) return;
+    stop();
+    atSpawn = false;
+    const p = camera.position;
+    camera.rotation.set(0, Math.atan2(p.x - office.x, p.z - office.z), 0);
     requestFrame();
   }
 
@@ -313,7 +336,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       if (!focused) computer.animate(0, false);
       requestFrame();
     },
+    faceOffice,
     faceLift() {
+      if (inOffice(camera.position)) return faceOffice();
       if (room.elevator.traveling) return;
       stop();
       atSpawn = false;
@@ -338,7 +363,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
         room.elevator.ride(camera.position);
         camera.rotation.set(0, 0, 0);
         atSpawn = false;
-        onFrame([]);
+        onFrame([], false);
         requestFrame();
       } else enter(id, false);
     },

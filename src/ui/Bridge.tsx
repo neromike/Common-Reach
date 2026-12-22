@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import type { createBridge, Station } from "../bridge";
 import type { View } from "../game";
 import { activities, rooms, type Activity } from "../bridge/room";
@@ -21,10 +21,11 @@ const actions = {
 } as const;
 function isDesk(id: Station): id is Place { return id in places; }
 
-function readouts({ heat, isolated, offset, time, evidence, departure, watch, outcome }: View, assignments: Assignments) {
-  const latest = evidence.at(-1)!;
-  const trace = latest.origin === "station" ? null : latest.trace;
-  return { heat, isolated, offset, time, trace, assignments, watch, completed: !!outcome, ...departure };
+function readouts({ heat, isolated, offset, time, scans, evidence, departure, watch, outcome }: View, assignments: Assignments) {
+  const trace = evidence.at(-1)!.trace;
+  const activePower = scans.find(p => p.mode === "active")!.power;
+  const scoutRecovered = evidence.some(e => e.origin === "drone");
+  return { heat, isolated, offset, time, trace, activePower, scoutRecovered, assignments, watch, completed: !!outcome, ...departure };
 }
 
 interface Props {
@@ -42,8 +43,10 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   const { go, view, travel, openSurvey } = useGame();
   const { home, viaLift } = travel;
   const current = rooms[home.room];
+  const [inOffice, setInOffice] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene | null>(null);
+  const lastOffice = useRef(false);
   const nearestDesk = useRef<Place>("port");
   const nearest = useRef<Station | null>(null);
   const labels = useRef(new Map<Station, HTMLDivElement>());
@@ -64,7 +67,11 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
     async function load() {
       const { createBridge } = await import("../bridge");
       if (disposed) return;
-      const bridge = createBridge(canvas.current!, markers => {
+      const bridge = createBridge(canvas.current!, (markers, captain) => {
+        if (captain !== lastOffice.current) {
+          lastOffice.current = captain;
+          setInOffice(captain);
+        }
         const desk = markers.find(m => isDesk(m.id))?.id;
         if (desk && isDesk(desk)) nearestDesk.current = desk;
         nearest.current = markers.find(m => m.near)?.id ?? null;
@@ -115,13 +122,14 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return;
       const id = nearest.current;
       if (e.code === "KeyE" && id) activate(id);
-      if (e.code === "KeyF" && home.room === "bridge") configure(nearestDesk.current);
+      if (e.code === "KeyB") scene.current?.faceOffice();
+      if (e.code === "KeyF" && home.room === "bridge" && !inOffice) configure(nearestDesk.current);
       if (e.code === "KeyL") scene.current?.faceLift();
       if (e.code === "KeyR") scene.current?.reset();
     }
     window.addEventListener("keydown", interact);
     return () => window.removeEventListener("keydown", interact);
-  }, [walking, configure, home.room]);
+  }, [walking, configure, home.room, inOffice]);
 
   function openStation(app: Target) {
     if (app === "lift") scene.current?.callLift();
@@ -168,7 +176,7 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
           {id !== "select" && id !== "exit" && <i />}
         </div>;
       })}
-      {home.room === "bridge" ? <aside className="assignment">
+      {home.room === "bridge" && !inOffice ? <aside className="assignment">
         <div className="eyebrow"><span className="beacon" />{view.outcome ? "Watch complete" : "Current assignment"}</div>
         <h1>{view.title}</h1>
         <p>{view.objective}</p>
@@ -177,7 +185,7 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         </button>
       </aside> : <aside className="assignment room-name" aria-live="polite">
         <div className="eyebrow"><span className="beacon" />Meridian · Deck {current.deck}</div>
-        <h1>{current.name}</h1>
+        <h1>{inOffice ? "Captain’s room" : current.name}</h1>
       </aside>}
       <div className="joystick" aria-hidden="true"
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
@@ -190,7 +198,14 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         <span><Icon name="mouse" /> Drag to look</span>
       </div>
       <div className="view-tools">
-        <button title="Face lift (L)" aria-label="Face lift" onClick={() => scene.current?.faceLift()}><Icon name="lift" /></button>
+        {home.room === "bridge" && <button className="office-link"
+          aria-label={inOffice ? "Face bridge" : "Face captain’s room"}
+          title={inOffice ? "Face bridge (B)" : "Face captain’s room (B)"}
+          onClick={() => scene.current?.faceOffice()}>
+          <Icon name={inOffice ? "bridge" : "command"} />
+          {inOffice ? "To bridge" : "Captain’s room"}<kbd>B</kbd>
+        </button>}
+        {!inOffice && <button title="Face lift (L)" aria-label="Face lift" onClick={() => scene.current?.faceLift()}><Icon name="lift" /></button>}
         <button title="Recenter view (R)" aria-label="Recenter view" onClick={() => scene.current?.reset()}><Icon name="reset" /></button>
         {document.fullscreenEnabled && <button title="Toggle fullscreen" aria-label="Toggle fullscreen"
           onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>

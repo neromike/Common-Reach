@@ -2,7 +2,7 @@ import * as T from "three";
 import { decal, group, Model, texture } from "./model";
 import { applications, type Assignments, type Place } from "./consoles";
 import { desk } from "./locations";
-import { cocoa, cream, oak, walnut } from "./interior";
+import { amber, cyan, cream, graphite, pearl, slate, light } from "./finishes";
 
 export interface Readouts {
   assignments: Assignments;
@@ -10,7 +10,9 @@ export interface Readouts {
   remaining: number;
   watch: number;
   completed: boolean;
-  trace: number[] | null;
+  trace: number[];
+  activePower: number;
+  scoutRecovered: boolean;
   heat: number;
   isolated: boolean;
   offset: boolean;
@@ -133,40 +135,22 @@ export function instrument(place: Place, aft = false) {
       }
       return;
     }
-    if (data?.trace) {
-      c.beginPath();
-      c.lineWidth = 5;
-      c.strokeStyle = accent;
-      data.trace.forEach((metres, i) => {
-        const x = 280 + 72 * i, y = 280 - 16.5 * metres;
-        c.lineTo(x, y);
-        line(x - 6, y - 6, 12, 12, secondary);
-      });
-      c.stroke();
-      c.fillStyle = secondary;
-      c.font = "24px monospace";
-      c.fillText("PEAK", 829, 152);
-      c.fillStyle = accent;
-      c.font = "bold 42px monospace";
-      c.fillText(Math.max(...data.trace) + " m", 829, 206);
-      return;
-    }
-    for (let n = 0; n < 3; n++) {
-      c.strokeStyle = [accent, secondary, "#69caff"][n];
-      c.beginPath();
-      c.lineWidth = 3;
-      for (let i = 0; i < 510; i += 2) {
-        const t = i * 0.035 + n * 2;
-        const amplitude = 13 + 64 * Math.exp(-(((i - 227) / 110) ** 2));
-        c.lineTo(280 + i, 147 + n * 17 + amplitude * Math.sin(t) * Math.sin(t * 1.46));
-      }
-      c.stroke();
-    }
-    for (let i = 0; i < 7; i++) {
-      const y = 87 + i * 29;
-      line(827, y, 164, 10, "#ffffff35");
-      line(827, y, 90 + 43 * Math.sin(i * 1.7), 10, i % 3 ? accent : secondary);
-    }
+
+    c.beginPath();
+    c.lineWidth = 5;
+    c.strokeStyle = accent;
+    data.trace.forEach((metres, i) => {
+      const x = 280 + 72 * i, y = 280 - 16.5 * metres;
+      c.lineTo(x, y);
+      line(x - 6, y - 6, 12, 12, secondary);
+    });
+    c.stroke();
+    c.fillStyle = secondary;
+    c.font = "24px monospace";
+    c.fillText("PEAK", 829, 152);
+    c.fillStyle = accent;
+    c.font = "bold 42px monospace";
+    c.fillText(Math.max(...data.trace) + " m", 829, 206);
   }
   const map = texture(1024, aft ? 640 : 320, () => {});
   return {
@@ -193,53 +177,68 @@ export function instrument(place: Place, aft = false) {
 }
 
 export function consoleDesk(m: Model, side: number) {
-  const warm = side > 0;
-  const accent = warm ? 0xffaa60 : 0x5ce2ed;
+  const accent = side > 0 ? amber : cyan;
   const unit = group(m.root, side * desk.x, 0, desk.z);
   unit.rotation.y = -side * desk.angle;
-  const dark = cocoa, frame = walnut, enamel = cream;
-  m.pool(unit, 0, 1, 0, 0.014, 0, 3.34, 2.73).rotation.x = -Math.PI / 2;
-  m.pool(unit, accent, 0.27, 0, 0.016, 0.6, 1.92, 0.95).rotation.x = -Math.PI / 2;
-  m.box(unit, dark, 0, 0.12, 0, 1.34, 0.24, 0.76, 0.065);
-  m.box(unit, frame, 0, 0.41, -0.05, 1.08, 0.51, 0.54, 0.051);
-  m.box(unit, oak, 0, 0.79, 0, desk.width, 0.23, desk.depth, 0.08);
-  m.box(unit, enamel, 0, 0.88, 0, 1.64, 0.092, 0.92, 0.045);
-  m.box(unit, dark, 0, 0.925, 0, 1.55, 0.036, 0.83, 0.018);
-  m.box(unit, frame, 0, 0.943, 0.37, 1.51, 0.024, 0.078, 0.011);
-  m.strip(unit, accent, 0, 0.78, 0.463, 1.16, 0.009, 0.006);
-  m.pool(unit, accent, 0.29, 0, 0.78, 0.473, 1.83, 0.143);
+  m.pool(unit, 0, 1, 0, 0.014, 0, 3.48, 2.74).rotation.x = -Math.PI / 2;
+  m.box(unit, graphite, 0, 0.062, 0, 1.25, 0.124, 0.76, 0.05);
+  m.strip(unit, accent, 0, 0.128, 0, 1.135, 0.022, 0.63);
+  m.box(unit, pearl, 0, 0.19, 0, 1.16, 0.102, 0.65, 0.04);
+  m.box(unit, slate, 0, 0.46, -0.185, 0.94, 0.54, 0.24, 0.025).rotation.x = -0.29;
   for (const s of [-1, 1]) {
-    m.box(unit, enamel, s * 0.54, 0.43, 0.05, 0.1, 0.61, 0.59, 0.042).rotation.x = 0.23;
-    m.strip(unit, accent, s * 0.58, 0.21, 0.21, 0.025, 0.026, 0.24);
-    m.box(unit, dark, s * 0.52, 1, -0.285, 0.1, 0.22, 0.19, 0.031);
-    for (let i = 0; i < 4; i++) {
-      m.box(unit, frame, s * (0.624 + i * 0.036), 0.784, 0.46, 0.018, 0.062, 0.009).rotation.z = -0.32;
-    }
-    for (let i = -1; i <= 1; i++) {
-      m.part(unit, dark, s * 0.796, 0.927, i * 0.325, new T.CylinderGeometry(0.009, 0.009, 0.003, 6));
-    }
+    m.box(unit, cream, s * 0.505, 0.48, -0.02, 0.145, 0.65, 0.44, 0.05).rotation.x = -0.34;
+    m.strip(unit, light, s * 0.505, 0.548, 0.196, 0.043, 0.35, 0.025).rotation.x = -0.34;
+    m.box(unit, graphite, s * 0.57, 0.99, -0.27, 0.091, 0.23, 0.2, 0.03);
   }
-  const screen = group(unit, 0, 1.195, -0.217);
+  m.box(unit, graphite, 0, 0.71, 0, 1.5, 0.12, 0.75, 0.04);
+  m.box(unit, cream, 0, 0.828, 0, desk.width, 0.178, desk.depth, 0.061);
+  m.box(unit, graphite, 0, 0.917, 0, 1.57, 0.048, 0.81, 0.02);
+  m.strip(unit, accent, 0, 0.819, 0.46, 1.25, 0.019, 0.011);
+  m.pool(unit, accent, 0.32, 0, 0.8, 0.47, 1.91, 0.185);
+  const screen = group(unit, 0, 1.209, -0.217);
   screen.rotation.x = -0.37;
-  m.box(screen, frame, 0, 0, 0, 1.56, 0.515, 0.112, 0.046);
-  m.box(screen, dark, 0, 0, 0.047, 1.55, 0.507, 0.061, 0.028);
-  m.strip(screen, accent, 0, 0.248, 0.069, 0.27, 0.006, 0.007);
-  const face = instrument(warm ? "starboard" : "port");
-  const display = decal(screen, face.map, 0, 0, 0.079, 1.448, 0.438);
+  m.box(screen, pearl, 0, 0, 0, 1.59, 0.541, 0.114, 0.045);
+  m.box(screen, graphite, 0, 0, 0.051, 1.564, 0.52, 0.055, 0.026);
+  m.strip(screen, accent, 0, 0.247, 0.077, 0.27, 0.007, 0.007);
+  const face = instrument(side > 0 ? "starboard" : "port");
+  const display = decal(screen, face.map, 0, 0, 0.08, 1.49, 0.466);
   m.pool(screen, accent, 0.11, 0, 0, 0.088, 2, 0.8);
-  m.pool(unit, accent, 0.29, 0, 0.979, 0.033, 2.05, 0.65).rotation.x = -Math.PI / 2;
-  for (let j = 0; j < 4; j++) {
-    for (let i = 0; i < 13; i++) {
-      const x = (i - 6) * 0.069, z = 0.068 + j * 0.067;
-      m.box(unit, j === 0 ? 0x596574 : frame, x, 0.951, z, 0.059, 0.019, 0.055);
-      if ((i + j * 3) % 5 === 0 || j === 0) m.strip(unit, accent, x, 0.961, z, 0.031, 0.002, 0.008);
-    }
-    m.strip(unit, j % 3 ? accent : 0xffd09c, -0.611, 0.944, 0.053 + j * 0.068, 0.163, 0.002, 0.023);
-    const x = 0.552 + (j % 2) * 0.121, z = 0.089 + Math.floor(j / 2) * 0.14;
-    m.part(unit, frame, x, 0.97, z,
-      new T.CylinderGeometry(0.041, 0.044, 0.05, 12));
-    m.strip(unit, j === 1 ? 0xffcb88 : accent, x, 0.996, z - 0.028, 0.005, 0.003, 0.02);
-    m.pool(unit, 0, 0.94, x, 0.946, z, 0.146, 0.16).rotation.x = -Math.PI / 2;
-  }
+  touchPanel(m, unit, 0.945, 0.166, accent);
   return { display, anchor: group(screen, -side * 0.2, 0.208, 0.08), update: face.update };
+}
+
+export function touchPanel(m: Model, unit: T.Group, y: number, z: number, accent: number) {
+  const keys = texture(1024, 256, c => {
+    c.fillStyle = "#0a1d30";
+    c.fillRect(0, 0, 1024, 256);
+    c.font = "bold 19px monospace";
+    c.textAlign = "center";
+    const color = accent === cyan ? "#65f0ff" : "#ffbd73";
+    ["LINK", "SYNC", "GAIN", "AUX"].forEach((label, i) => {
+      c.fillStyle = "#25465a";
+      c.fillRect(8, 12 + 60 * i, 126, 46);
+      c.fillStyle = color;
+      c.fillText(label, 71, 42 + 60 * i);
+      for (let j = 0; j < 12; j++) {
+        const x = j * 54 + 166;
+        c.strokeStyle = "#86b5c4";
+        c.strokeRect(x, 12 + i * 60, 48, 46);
+        c.fillText("1234567890−+QWERTYUIOP[]ASDFGHJKL⇧↵·ZXCVBNM,./◁▷"[i * 12 + j], x + 24, 41 + i * 60);
+      }
+    });
+    for (let i = 0; i < 48; i++) {
+      c.strokeStyle = i % 4 === 0 ? "#f9f4e8" : color;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(915, 128, 82, i * Math.PI / 24, (i + 0.6) * Math.PI / 24);
+      c.stroke();
+    }
+    c.lineWidth = 8;
+    c.beginPath();
+    c.arc(915, 128, 58, -Math.PI / 2, 1.2 * Math.PI);
+    c.stroke();
+    c.fillText("NAV", 915, 136);
+  });
+  decal(unit, keys, 0, y, z, 1.45, 0.36).rotation.x = -Math.PI / 2;
+  m.pool(unit, accent, 0.16, 0, y + 0.01, z, 1.83, 0.55).rotation.x = -Math.PI / 2;
 }

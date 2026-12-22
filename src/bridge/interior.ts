@@ -1,115 +1,109 @@
 import * as T from "three";
 import { decal, group, Model, texture } from "./model";
-import { lift, podium } from "./locations";
+import { lift, office, podium } from "./locations";
+import { rooms } from "./room";
+import { carpet, ceiling, cream, ivory, pearl, graphite, slate, silver, cyan, light, teal } from "./finishes";
 
-export const cream = 0xffedcf, oak = 0xc48958, walnut = 0x694132, cocoa = 0x3e302c;
-export const ochre = 0xd09254, linen = 0xecd5ab, light = 0xffdfa2;
+const { front, halfWidth } = rooms.bridge;
+const height = 4.65;
 
-// A staggered oak floor with long, slightly wavy grain and a darker perimeter.
-// Generate it once per room rather than adding thousands of plank meshes.
-export function floorMap() {
-  return texture(1536, 1536, c => {
-    let seed = 709;
-    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    c.fillStyle = "#895633";
-    c.fillRect(0, 0, 1536, 1536);
-    for (let i = 0; i < 32; i++) {
-      const x = i * 48;
-      for (let y = -Math.floor(rand() * 412); y < 1536; y += 412) {
-        const tone = rand() * 17;
-        c.fillStyle = `rgb(${184 + tone} ${121 + tone} ${74 + tone})`;
-        c.fillRect(x + 0.6, y + 0.6, 47, 411);
-        for (let j = 0; j < 44; j++) {
-          c.strokeStyle = j % 2 ? "#8b452517" : "#fff0b521";
-          c.lineWidth = rand() * 1.5;
-          const start = x + 4 + rand() * 40;
-          c.beginPath();
-          c.moveTo(start, y);
-          c.bezierCurveTo(start - 5, y + 170, start + rand() * 7, y + 180, start, y + 412);
-          c.stroke();
-        }
-      }
-    }
-    const shade = c.createRadialGradient(735, 600, 150, 745, 700, 915);
-    shade.addColorStop(0, "#ffdc950a");
-    shade.addColorStop(0.6, "#5c332427");
-    shade.addColorStop(1, "#241218a0");
-    c.fillStyle = shade;
-    c.fillRect(0, 0, 1536, 1536);
-  });
+function viewport(m: Model, bay: T.Group, span: number) {
+  m.box(bay, cream, 0, 0.32, 0, span, 0.68, 0.36);
+  m.box(bay, graphite, 0, 0.645, 0.04, span, 0.16, 0.48, 0.035);
+  m.box(bay, ivory, 0, 0.748, 0.04, span, 0.073, 0.5, 0.024);
+  m.strip(bay, cyan, 0, 0.64, 0.285, span, 0.02, 0.014);
+  m.box(bay, slate, 0, 0.1, 0.19, span, 0.2, 0.08);
+  m.box(bay, graphite, 0, height - 0.36, 0, span, 0.72, 0.55, 0.085);
+  m.box(bay, cream, 0, height - 0.34, 0.2, span, 0.51, 0.37, 0.07);
+  m.strip(bay, light, 0, height - 0.66, 0.281, span, 0.05, 0.025);
+  m.pool(bay, 0, 0.65, 0, 0.01, 0.23, span * 1.6, 1.5).rotation.x = -Math.PI / 2;
 }
 
-function rug(m: Model) {
-  const weave = texture(768, 768, c => {
-    c.translate(384, 384);
-    c.fillStyle = "#356064";
-    c.beginPath(); c.arc(0, 0, 382, 0, Math.PI * 2); c.fill();
-    for (const [r, w, col] of [[366, 21, "#293f46"], [373, 2, "#f2a76d"], [347, 5, "#e3b57a"],
-      [328, 1.4, "#d2c4a2"], [220, 1, "#80a7a5"], [172, 3, "#d2a571"]] as const) {
-      c.strokeStyle = col;
-      c.lineWidth = w;
-      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke();
-    }
-    for (let i = 0; i < 96; i++) {
-      c.fillStyle = i % 4 ? "#5b7c77" : "#e4b878";
-      c.fillRect(-1.2, 302, 2.4, i % 4 ? 8 : 19);
-      c.rotate(Math.PI / 48);
-    }
-  });
-  const carpet = decal(m.root, weave, 0, 0.008, podium.z, 3.95, 3.95);
-  carpet.material.alphaTest = 0.5;
-  carpet.rotation.x = -Math.PI / 2;
+function spar(m: Model, parent: T.Group, x: number, rake: number) {
+  const frame = group(parent, x, height / 2, 0);
+  frame.rotation.z = rake;
+  m.box(frame, graphite, 0, 0, 0, 0.37, height, 0.55, 0.056);
+  m.box(frame, ivory, 0, 0, 0.22, 0.28, height, 0.27, 0.06);
+  m.strip(frame, light, 0, 0, 0.365, 0.041, 3.18, 0.02);
+  for (const end of [-1, 1]) {
+    m.box(frame, pearl, 0, end * 1.81, 0.23, 0.49, 0.47, 0.35, 0.085);
+    m.box(frame, slate, 0, end * 1.63, 0.41, 0.25, 0.055, 0.013);
+  }
 }
 
-function arch(m: Model, sign: number, z: number) {
-  const rib = group(m.root, sign * 5.34, 2.7, z);
-  rib.rotation.z = -sign * 0.165;
-  m.box(rib, walnut, 0, 0, 0, 0.31, 5.45, 0.43, 0.11);
-  m.box(rib, oak, 0, 0, 0.16, 0.25, 5.4, 0.21, 0.085);
-  m.strip(rib, light, -sign * 0.094, 0, 0.248, 0.022, 4.83, 0.025);
-  m.box(rib, cream, 0, 2.22, 0.055, 0.38, 1, 0.51, 0.14);
+// A composite bulkhead spans the back of the adjoining room. The two
+// sections end at the door jambs, leaving a real opening in the wall.
+function bulkhead(m: Model, start: number, end: number) {
+  const wall = group(m.root, halfWidth, 0, (start + end) / 2);
+  wall.rotation.y = -Math.PI / 2;
+  const length = end - start;
+  m.box(wall, slate, 0, height / 2, 0, length, height, 0.32);
+  const n = Math.ceil(length / 1.65);
+  const w = length / n;
+  for (let i = 0; i < n; i++) {
+    const x = w * (0.5 + i) - length / 2;
+    for (const s of [-1, 1]) {
+      m.box(wall, cream, x, 2.71, 0.164 * s, w - 0.025, 3.13, 0.164, 0.05);
+      m.box(wall, pearl, x, 0.57, 0.174 * s, w - 0.02, 0.91, 0.17, 0.041);
+      m.strip(wall, light, x, 1.087, s * 0.212, w - 0.035, 0.021, 0.045);
+      m.box(wall, silver, x, 3.57, s * 0.245, w * 0.55, 0.12, 0.026);
+    }
+  }
+  m.box(wall, teal, 0, 1.48, 0.253, length, 0.24, 0.035);
+  m.strip(wall, light, 0, 3.98, 0.252, length, 0.09, 0.023);
 }
 
 export function interior(m: Model) {
-  const length = lift.z + 6.6, center = (lift.z - 6.4) / 2;
-  const floor = new T.Mesh(new T.PlaneGeometry(16.1, length),
-    new T.MeshLambertMaterial({ map: floorMap() }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.z = center;
-  m.root.add(floor);
-  rug(m);
-  m.box(m.root, cream, 0, 5.53, center, 16.5, 0.3, length + 0.4);
-  // Skylight with concentric ribs and warm indirect lighting.
-  const canopy = group(m.root, 0, 5.24, 0.64);
-  for (const [r, y, color] of [[5.8, 0, oak], [5.55, -0.025, walnut], [5.37, -0.05, cream],
-    [4.9, -0.075, linen], [4.67, -0.1, light]] as const) {
-    m.part(canopy, color, 0, y, 0, new T.CylinderGeometry(r, r - 0.1, 0.18, 80), color === light);
-  }
+  const length = lift.z - front, center = (lift.z + front) / 2;
+  carpet(m, 0, center, 2 * halfWidth, length);
+  ceiling(m, 0, center, 2 * halfWidth, length, height);
+  const window = group(m.root, 0, 0, front);
+  viewport(m, window, 2 * halfWidth);
+  const port = group(m.root, -halfWidth, 0, center);
+  port.rotation.y = Math.PI / 2;
+  viewport(m, port, length);
+  for (const x of [-4.2, 0, 4.2]) spar(m, port, x, 0);
+  const corner = office.z - office.halfWidth;
+  const starboard = group(m.root, halfWidth, 0, (front + corner) / 2);
+  starboard.rotation.y = -Math.PI / 2;
+  viewport(m, starboard, corner - front);
+  spar(m, starboard, (corner - front) / 2, 0);
+  bulkhead(m, corner, office.z - office.halfDoor);
+  bulkhead(m, office.z + office.halfDoor, lift.z);
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 8; j++) {
-      m.box(m.root, oak, s * (6.1 + 0.24 * j), 5.23, center, 0.155, 0.32, length, 0.055);
+    spar(m, window, s * 7.88, 0);
+    spar(m, window, s * 4.65, -s * 0.29);
+    const sill = group(window, s * 2.05, 0.78, 0);
+    for (let i = -12; i <= 12; i++) {
+      m.strip(sill, i % 4 ? silver : cyan, i * 0.148, 0.035, 0.048, 0.012, i % 4 ? 0.05 : 0.13, 0.014);
     }
-    const side = group(m.root, s * 8, 0, center);
-    side.rotation.y = -s * Math.PI / 2;
-    m.box(side, cream, 0, 0.41, 0, length + 0.1, 0.86, 0.28);
-    m.box(side, oak, 0, 0.87, 0.09, length + 0.1, 0.13, 0.5, 0.055);
-    m.box(side, linen, 0, 4.86, 0, length + 0.1, 1.14, 0.46, 0.13);
-    m.strip(side, light, 0, 4.44, 0.22, length, 0.04, 0.045);
-    for (const x of [-8.1, -4, 0, 4, 8.1]) {
-      m.box(side, oak, x, 2.65, 0, 0.31, 3.76, 0.52, 0.13);
-      m.box(side, cream, x, 2.7, 0.18, 0.19, 3.6, 0.25, 0.09);
-      m.box(side, cream, x, 4.31, 0, 0.49, 0.56, 0.62, 0.2);
+    // Side lighting trunks drop below the overhead service bays.
+    const trunk = group(m.root, s * 3.55, height - 0.48, center);
+    m.box(trunk, slate, 0, 0, 0, 0.54, 0.54, length, 0.086);
+    m.strip(trunk, light, 0, -0.269, 0, 0.36, 0.046, length);
+    for (let i = -3; i <= 3; i++) {
+      m.box(trunk, ivory, 0, 0, i * 2.32, 0.63, 0.63, 0.16, 0.036);
     }
-    arch(m, s, -6.26);
-    m.box(m.root, walnut, s * 7.89, 2.64, -6.28, 0.45, 5.4, 0.64, 0.15);
+    m.box(m.root, slate, s * 0.77, 0.003, 4.59, 0.048, 0.006, 10.23);
+    for (let i = 0; i < 13; i++) {
+      m.strip(m.root, light, s * 0.77, 0.008, 0.03 + i * 0.78, 0.028, 0.004, 0.36);
+    }
   }
-  const front = group(m.root, 0, 0, -6.39);
-  m.box(front, cream, 0, 0.26, 0, 16.3, 0.6, 0.5, 0.08);
-  m.box(front, oak, 0, 0.6, 0.06, 16.3, 0.14, 0.61, 0.06);
-  m.strip(front, light, 0, 0.488, 0.26, 16, 0.034, 0.025);
-  m.pool(front, 0xffac56, 0.31, 0, 0.46, 0.3, 21, 0.68);
-  m.box(front, cream, 0, 5.04, 0, 16.4, 0.79, 0.68, 0.18);
-  m.box(front, oak, 0, 4.61, 0.04, 16.4, 0.15, 0.7, 0.069);
-  m.strip(front, light, 0, 4.61, 0.39, 16, 0.03, 0.024);
-  m.pool(front, 0, 0.58, 0, 0.012, 0.26, 26, 1.43).rotation.x = -Math.PI / 2;
+  // The projected scale marks the physical footprint of Meridian's emitter.
+  const scale = texture(512, 512, c => {
+    c.translate(256, 256);
+    for (let i = 0; i < 120; i++) {
+      c.fillStyle = i % 5 ? "#40627b" : "#132e45";
+      c.fillRect(-1.5, 203, 3, i % 5 ? 12 : 25);
+      c.rotate(Math.PI / 60);
+    }
+    c.lineWidth = 8;
+    c.strokeStyle = "#44677c";
+    c.beginPath();
+    c.arc(0, 0, 194, 0, 2 * Math.PI);
+    c.stroke();
+  });
+  const ring = decal(m.root, scale, 0, 0.012, podium.z, 2.75, 2.75);
+  ring.material.alphaTest = 0.45;
+  ring.rotation.x = -Math.PI / 2;
 }
