@@ -1,5 +1,5 @@
 import * as T from "three";
-import { inCabin, walkArea } from "./locations";
+import { inCabin, standFromSeat, walkArea } from "./locations";
 import { distanceTo, findDrop, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
 import { portable } from "./portable";
 import type { buildRoom } from "./deck";
@@ -56,7 +56,45 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
     objects.push(...meters);
     room.collision = walkArea(room.id, solids);
   }
+
+  function storedIn(id: string) {
+    return Object.values(inventory).filter(o => o.room === "stored" && o.container === id).map(o => o.prop);
+  }
+
+  // Use the same models and used states as the world. Only shrink a model
+  // when necessary to fit the shelf. The stored prop keeps its actual size.
+  function fillStorage(id: string) {
+    const shelves = room.plan.residence?.shelves[id];
+    if (!shelves) return;
+    const items = storedIn(id);
+    // Spread out large planters before sharing their shelf with small items.
+    items.sort((a, b) => b.height - a.height);
+    const capacity = Math.max(3, Math.ceil(items.length / shelves.length));
+    let start = 0;
+    shelves.forEach(({ contents, width, height, depth }, row) => {
+      dispose(contents);
+      contents.clear();
+      if (start >= items.length) return;
+      const slots = items[start].width >= width ? 1 : capacity;
+      const columns = Math.max(slots, items.length - start - (shelves.length - row - 1) * capacity);
+      const batch = items.slice(start, start + columns);
+      start += batch.length;
+      const slot = width / batch.length;
+      batch.forEach((prop, i) => {
+        if (!prop.item) return;
+        const model = portable(prop.item, prop.used);
+        const bounds = new T.Box3().setFromObject(model, true);
+        const size = bounds.getSize(new T.Vector3());
+        const center = bounds.getCenter(new T.Vector3());
+        const scale = Math.min(1, slot * 0.92 / size.x, height / size.y, depth / size.z);
+        model.scale.setScalar(scale);
+        model.position.set((i + 0.5) * slot - width / 2 - center.x * scale, -bounds.min.y * scale, -center.z * scale);
+        contents.add(model);
+      });
+    });
+  }
   rebuild();
+  for (const id of Object.keys(room.plan.residence?.shelves ?? {})) fillStorage(id);
 
   function nearby() {
     const p = camera.position;
@@ -66,7 +104,8 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
 
   function stand() {
     if (!seated) return;
-    camera.position.copy(seated.origin);
+    const { x, z } = standFromSeat(seated.seat, seated.yaw, seated.origin, room.collision);
+    camera.position.set(x, seated.origin.y, z);
     camera.rotation.set(-0.05, seated.yaw, 0);
     seated = undefined;
   }
@@ -78,7 +117,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       const carried = Object.values(inventory).filter(o => o.room === "carried").map(o => o.prop);
       // A reservoir can be read from both sides, but list it only once.
       const unique = new Map(nearby().map(o => [o.id, o]));
-      const stored = Object.values(inventory).filter(o => o.room === "stored" && o.container === container).map(o => o.prop);
+      const stored = container ? storedIn(container) : [];
       return { carried, nearby: [...unique.values()], stored };
     },
     setStorage(id: string, open: boolean) {
@@ -89,6 +128,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       if (!nearby().some(p => p.id === container && p.storage)) return false;
       if (!transferItem(inventory, id, container)) return false;
       saveInventory(inventory);
+      fillStorage(container);
       return true;
     },
     pick(ray: T.Ray) {
@@ -101,7 +141,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       const o = carried ? inventory[id].prop : nearby().find(p => p.id === id);
       if (!o) return "Move closer to the object.";
       if (action === "sit" && o.seat !== undefined) {
-        seated = { seat: o, origin: seated?.origin ?? camera.position.clone(), yaw: seated?.yaw ?? camera.rotation.y };
+        seated = { seat: o, origin: seated?.origin ?? camera.position.clone(), yaw: o.seat };
         camera.position.set(o.x, 1.17, o.z);
         camera.rotation.set(o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
         return;

@@ -3,7 +3,9 @@ import { amber, cyan, graphite, ivory, pearl } from "./finishes";
 import type { ObjectInfo } from "./inventory";
 import { decal, group, Model, texture } from "./model";
 import type { Room } from "./room";
-import { imaniRoutine } from "./routine";
+import { imaniGait, imaniRoutine } from "./routine";
+
+const { footfall, bodyMotion } = imaniGait;
 
 const navy = 0x172840, seam = 0x314b62, jacket = 0x137b8c, accent = 0x26b5b2;
 const skin = 0xa96243, blush = 0x8d4b34, lip = 0x733328, hair = 0x25191f, gold = 0xf7b64d;
@@ -152,7 +154,7 @@ function arm(side: number) {
   return { shoulder, elbow };
 }
 
-const femur = 0.43, shin = 0.42, stride = 1.24;
+const femur = 0.43, shin = 0.42;
 function leg(side: number) {
   const thigh = new Model(), calf = new Model(), boot = new Model();
   form(thigh, navy, [[-femur, 0.057, 0.065], [-0.3, 0.071, 0.081], [-0.109, 0.09, 0.104], [0.045, 0.083, 0.09]]);
@@ -176,19 +178,23 @@ function leg(side: number) {
   return { hip, knee, ankle };
 }
 
-// Plant the foot for half a stride, then lift it on the return. Solve the
-// hip and knee angles for the ankle position and keep the sole level.
-function step({ hip, knee, ankle }: ReturnType<typeof leg>, phase: number, height: number, pace: number) {
-  const swing = Math.max(0, 2 * phase - 1);
-  const forward = stride * (0.25 - phase + swing * swing * (3 - 2 * swing)) * pace;
-  const lift = 0.118 * Math.sin(Math.PI * swing) ** 2 * pace;
-  const drop = height - 0.086 - lift;
-  const d = Math.min(femur + shin, Math.hypot(forward, drop));
-  const bend = (d * d - femur * femur - shin * shin) / (2 * femur * shin);
+const target = new T.Vector3(), axis = new T.Vector3(0, 1, 0);
+const orientation = new T.Quaternion(), sole = new T.Euler();
+
+// Solve the two links in the plane from hip to footprint. Keep the boot
+// oriented independently of the pelvis, including on a planted pivot.
+function step({ hip, knee, ankle }: ReturnType<typeof leg>, hips: T.Group,
+  foot: ReturnType<typeof footfall>, root: T.Group) {
+  target.set(foot.x - root.position.x, foot.y, foot.z - root.position.z)
+    .applyAxisAngle(axis, -root.rotation.y).sub(hips.position)
+    .applyQuaternion(orientation.copy(hips.quaternion).invert()).sub(hip.position);
+  const bend = (target.lengthSq() - femur * femur - shin * shin) / (2 * femur * shin);
   knee.rotation.x = Math.acos(T.MathUtils.clamp(bend, -1, 1));
-  hip.rotation.x = -Math.atan2(forward, drop)
-    - Math.atan2(shin * Math.sin(knee.rotation.x), femur + shin * Math.cos(knee.rotation.x));
-  ankle.rotation.x = -knee.rotation.x - hip.rotation.x + lift * 2.18;
+  const tilt = Math.atan2(shin * Math.sin(knee.rotation.x), femur + shin * Math.cos(knee.rotation.x));
+  hip.rotation.set(-Math.atan2(target.z, Math.hypot(target.x, target.y)) - tilt,
+    0, Math.atan2(target.x, -target.y), "ZXY");
+  orientation.copy(hips.quaternion).multiply(hip.quaternion).multiply(knee.quaternion).invert();
+  ankle.quaternion.setFromEuler(sole.set(foot.pitch, foot.yaw - root.rotation.y, 0, "YXZ")).premultiply(orientation);
 }
 
 export function createCrew() {
@@ -207,7 +213,10 @@ export function createCrew() {
     const sleeve = arm(side), trouser = leg(side);
     hips.add(trouser.hip);
     torso.add(sleeve.shoulder);
-    return { side, ...sleeve, ...trouser };
+    const contact = shadow.pool(root, 0, 0.7, 0, 0.018, 0, 0.344, 0.611);
+    contact.rotation.order = "YXZ";
+    contact.rotation.x = -Math.PI / 2;
+    return { side, contact, ...sleeve, ...trouser };
   });
   const routine = imaniRoutine();
   const nearby: ObjectInfo[] = [];
@@ -234,22 +243,34 @@ export function createCrew() {
       imani.angle = pose.yaw;
       nearby[0] = imani;
       const t = reduced ? 0 : timeMs * 0.001;
-      const phase = pose.distance / stride;
-      const roll = Math.sin(phase * tau) * pose.pace;
-      const swing = Math.cos(phase * tau) * pose.pace;
-      const height = 0.924 - pose.pace * (0.035 + 0.027 * Math.cos(phase * tau * 2));
-      hips.position.set(0.018 * roll, height, 0);
-      torso.rotation.set(0.044 * pose.pace, swing * 0.105, -0.026 * roll);
+      const { sway, swing, height, turn } = bodyMotion(pose);
+      const feet = limbs.map(limb => footfall(pose.time, limb.side));
+      hips.rotation.set(0, -swing * 0.095, 0.035 * sway);
+      hips.position.set(0.031 * sway, height, 0);
+      // Lower the pelvis just enough to reach both contacts during long steps.
+      for (const [i, { hip }] of limbs.entries()) {
+        target.copy(hip.position).applyQuaternion(hips.quaternion);
+        const dy = target.y;
+        target.add(hips.position).applyAxisAngle(axis, pose.yaw).add(root.position);
+        const reach = (femur + shin - 0.003) ** 2 - (feet[i].x - target.x) ** 2 - (feet[i].z - target.z) ** 2;
+        hips.position.y = Math.min(hips.position.y, feet[i].y - dy + Math.sqrt(Math.max(0, reach)));
+      }
+      torso.rotation.set(0.048 * pose.pace, swing * 0.201 + 0.14 * turn, -0.063 * sway - 0.069 * turn * pose.pace);
       torso.scale.y = 1 + 0.004 * Math.sin(t * 2.4);
-      head.rotation.y = -swing * 0.081 + (1 - pose.pace) * Math.sin(t * 1.45) * 0.22;
-      head.rotation.x = -0.034 + Math.sin(t * 1.74) * 0.047;
+      head.rotation.y = 0.38 * turn - swing * 0.091 + (1 - pose.pace) * Math.sin(t * 1.45) * 0.14;
+      head.rotation.x = -0.034 + Math.sin(t * 1.74) * 0.028 - 0.014 * sway * sway;
+      head.rotation.z = 0.022 * sway;
       lids.scale.y = 1 - 0.935 * Math.max(0, 1 - Math.abs(t % 4.3 - 2.14) * 12);
-      for (const limb of limbs) {
-        const { side, shoulder, elbow } = limb;
-        const gait = (phase + (side < 0 ? 0.5 : 0)) % 1;
-        step(limb, gait, height, pose.pace);
-        shoulder.rotation.set(0.087 + side * 0.378 * swing, 0, side * 0.123);
-        elbow.rotation.set(-0.234 - 0.156 * Math.max(0, -side * swing), 0, -side * 0.153);
+      for (const [i, limb] of limbs.entries()) {
+        const { side, shoulder, elbow, contact } = limb;
+        const foot = feet[i];
+        step(limb, hips, foot, root);
+        contact.position.set(foot.x - pose.x + 0.047 * Math.sin(foot.yaw), 0.018,
+          foot.z - pose.z + 0.047 * Math.cos(foot.yaw)).applyAxisAngle(axis, -pose.yaw);
+        contact.rotation.y = foot.yaw - pose.yaw;
+        contact.material.opacity = Math.max(0.12, 0.74 - (foot.y - 0.086) * 4.5);
+        shoulder.rotation.set(0.091 + side * 0.345 * swing, 0, side * 0.126 - 0.039 * sway);
+        elbow.rotation.set(-0.229 - 0.14 * pose.pace - 0.132 * side * (0.41 * sway - swing), 0, -side * 0.157);
       }
       return pose;
     },

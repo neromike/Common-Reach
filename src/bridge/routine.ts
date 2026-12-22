@@ -1,8 +1,10 @@
+import { walkingGait } from "./gait";
 import { inCabin, lift } from "./locations";
+import { angleDelta, walkingPath } from "./path";
 import type { Room } from "./room";
 
-// Times in milliseconds within a repeating off-watch routine. A stop can
-// include a look direction or a lift ride. Angles use the model's +Z front.
+// Only destinations have dwell times. Guide points on the way to them
+// shape the route without interrupting the walk or restarting a stride.
 interface Stop {
   x: number;
   z: number;
@@ -12,97 +14,82 @@ interface Stop {
   rideTo?: Room;
 }
 
-const cabin = { x: 0.63, z: lift.z + 1.5 };
-const route: Stop[] = [
-  { x: 4.9, z: 4.2, arrive: 0, leave: 0 },
-  { x: 0.63, z: 4.2, arrive: 3400, leave: 4070 },
-  { ...cabin, arrive: 9800, leave: 13000, rideTo: "lounge" },
-  { x: 0.63, z: 0, arrive: 21600, leave: 21800 },
-  { x: 1.52, z: -1.97, arrive: 23500, leave: 26700, look: Math.PI - 0.28 },
-  { x: 0.63, z: 0, arrive: 28400, leave: 29000 },
-  { x: -1.14, z: -0.6, arrive: 30600, leave: 32900, look: -Math.PI / 2 },
-  { x: 0.63, z: 0, arrive: 34500, leave: 35000 },
-  { ...cabin, arrive: 43200, leave: 46400, rideTo: "quarters" },
-  { x: 0.63, z: 4.2, arrive: 52000, leave: 52600 },
-  { x: 4.9, z: 4.2, arrive: 55800, leave: 56100 },
-  { x: 5.95, z: 3.42, arrive: 57200, leave: 59200, look: Math.PI },
-  { x: 5.95, z: 4.94, arrive: 60600, leave: 62600, look: 0 },
-  { x: 4.9, z: 4.2, arrive: 63700, leave: 64000 },
-];
-export const imaniPeriod = route[route.length - 1].leave;
+export const imaniPeriod = 64000;
 const phase = (ms: number) => ((ms % imaniPeriod) + imaniPeriod) % imaniPeriod;
 const opening = 790;
+const car = { x: 0.63, z: lift.z + 1.5 };
+const outbound: Stop = { ...car, arrive: 9800, leave: 13000, rideTo: "lounge" };
+const windowSeat: Stop = { x: 1.52, z: -1.97, arrive: 23500, leave: 26700, look: Math.PI - 0.28 };
+const table: Stop = { x: -1.14, z: -0.6, arrive: 30600, leave: 32900, look: -Math.PI / 2 };
+const inbound: Stop = { ...car, arrive: 43200, leave: 46400, rideTo: "quarters" };
+const desk: Stop = { x: 5.95, z: 3.42, arrive: 57200, leave: 58900, look: Math.PI };
+const berth: Stop = { x: 5.95, z: 4.94, arrive: 60600, leave: 62600, look: 0 };
 
-// Keep newly dropped planters clear of the actual walking segments.
-export function blocksCrewRoute(deck: Room, x: number, z: number, radius: number) {
-  let room: Room = "quarters";
-  for (let i = 1; i < route.length; i++) {
-    const a = route[i - 1], b = route[i];
-    room = a.rideTo ?? room;
-    if (room !== deck) continue;
-    const dx = b.x - a.x, dz = b.z - a.z;
-    const fraction = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
-    const t = Math.max(0, Math.min(1, fraction));
-    if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < radius + 0.3) return true;
-  }
-  return false;
+function leg(room: Room, from: Stop, to: Stop, via: [number, number][] = []) {
+  const path = walkingPath([from, ...via.map(([x, z]) => ({ x, z })), to]);
+  const start = from.leave > to.arrive ? from.leave - imaniPeriod : from.leave;
+  return { room, from, to, start, path };
 }
 
-const heading = (a: Stop, b: Stop) => Math.atan2(b.x - a.x, b.z - a.z);
+const hall: [number, number][] = [[2.55, 4.2], [1.38, 4.46], [0.72, 5.42], [0.56, 7.7], [0.63, 9.95]];
+const route = [
+  leg("quarters", berth, outbound, [[4.78, 4.2], ...hall]),
+  leg("lounge", outbound, windowSeat, [[0.63, 9.9], [0.52, 6.7], [0.54, 3.8], [0.65, 0.38], [1.18, -0.95]]),
+  leg("lounge", windowSeat, table, [[0.83, -0.72], [0.18, -0.32]]),
+  leg("lounge", table, inbound, [[-0.14, 0.16], [0.48, 1.08], [0.54, 4], [0.72, 7.7], [0.63, 10]]),
+  leg("quarters", inbound, desk, [...hall.slice().reverse(), [4.75, 4.15]]),
+  leg("quarters", desk, berth),
+];
+
+// Use the same curves for drop clearance as for the moving character.
+export function blocksCrewRoute(deck: Room, x: number, z: number, radius: number) {
+  return route.some(({ room, path }) => room === deck &&
+    path.samples.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (radius + 0.31) ** 2));
+}
+
 function turn(from: number, to: number, fraction: number) {
   const t = Math.max(0, Math.min(1, fraction));
-  const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  return from + delta * t * t * (3 - 2 * t);
+  return from + angleDelta(from, to) * t * t * (3 - 2 * t);
 }
 
-// Sample absolute time so switching decks, skipping frames or pausing the
-// renderer never starts a second copy of the crew member. This is visual time
-// only and deliberately independent of the campaign's watch clock.
-function sample(stops: Stop[], initial: Room, t: number) {
-  let room = initial;
-  let i = 1;
-  for (; i < stops.length; i++) {
-    const stop = stops[i];
-    if (stop.rideTo && t >= (stop.arrive + stop.leave) / 2) room = stop.rideTo;
-    if (t < stop.leave) break;
-  }
-  const from = stops[i - 1], to = stops[i];
-  let { x, z } = to;
-  let yaw = heading(from, to), distance = 0, pace = 0;
+// Sample absolute visual time. The first walk crosses the loop boundary
+// partway through the cabin, so neither switching decks nor looping resets it.
+export function sampleImani(timeMs: number) {
+  const time = phase(timeMs);
+  const t = time >= berth.leave ? time - imaniPeriod : time;
+  const i = route.findIndex(({ to }) => t < to.leave);
+  const { room, from, to, path, start } = route[i];
   const walking = t < to.arrive;
+  let { x, z } = to;
+  let yaw = path.endYaw, pace = 0;
   if (walking) {
-    // Integrate a short acceleration and braking ramp around a constant
-    // walking speed. Stride phase is a function of metres covered.
-    const dt = t - from.leave, span = to.arrive - from.leave;
-    const ramp = Math.min(180, span / 2);
+    const dt = t - start, span = to.arrive - start;
+    const ramp = Math.min(530, span / 4);
     const edge = Math.min(dt, span - dt);
-    pace = Math.min(1, edge / ramp);
     const along = edge < ramp ? edge * edge / (2 * ramp) : edge - ramp / 2;
-    const f = dt < span / 2 ? along / (span - ramp) : 1 - along / (span - ramp);
-    x = from.x + (to.x - from.x) * f;
-    z = from.z + (to.z - from.z) * f;
-    distance = Math.hypot(x - from.x, z - from.z);
+    const travel = span - ramp;
+    const progress = dt < span / 2 ? along / travel : 1 - along / travel;
+    const step = path.sample(progress);
+    pace = Math.min(1, edge / ramp) * Math.min(1, step.speed / (travel * 0.0013));
+    ({ x, z, yaw } = step);
   } else {
-    const next = stops[i + 1] ?? stops[1];
-    const outgoing = heading(to, next);
+    const outgoing = route[(i + 1) % route.length].path.startYaw;
     const dwell = to.leave - to.arrive;
     const dt = t - to.arrive;
-    if (to.look === undefined) yaw = turn(yaw, outgoing, dt / dwell);
-    else if (dt < dwell / 2) yaw = turn(yaw, to.look, dt / 550);
-    else yaw = turn(to.look, outgoing, 1 - (dwell - dt) / 800);
+    if (to.look === undefined) yaw = turn(yaw, outgoing, dt / (dwell - opening));
+    else if (dt < dwell * 0.34) yaw = turn(yaw, to.look, dt / Math.min(620, dwell * 0.34));
+    else yaw = turn(to.look, outgoing, 1 - (dwell - dt) / Math.min(1450, dwell * 0.66));
   }
-  // Allow the doors to close, transfer decks with both doors shut, then
-  // allow a full opening before stepping out of the same side of the car.
   const traveling = !!to.rideTo && t >= to.arrive + 320 && t < to.leave - opening;
   const openLift = z > lift.z - 1.96 && !traveling;
   const aboard = inCabin({ x, z });
   const ride = to.rideTo ? to : aboard && from.rideTo ? from : undefined;
-  return { room, x, z, yaw, walking, distance, pace, inCabin: aboard, openLift, ride };
+  const deck = to.rideTo && t >= (to.arrive + to.leave) / 2 ? to.rideTo : room;
+  return { room: deck, time, x, z, yaw, walking, pace, inCabin: aboard, openLift, ride };
 }
 
-export function sampleImani(timeMs: number) {
-  return sample(route, "quarters", phase(timeMs));
-}
+// An integer number of strides keeps the feet in phase at the loop seam.
+export const imaniGait = walkingGait(sampleImani, imaniPeriod / 65);
 
 interface SharedRide {
   stop: Stop;

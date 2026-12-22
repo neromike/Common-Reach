@@ -211,6 +211,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   let drag: { id: number; x: number; y: number; moved: boolean } | undefined;
   let active = true, atSpawn = true, pending = 0, previous = 0;
   let idle = 0;
+  const crewScreen = new T.Vector3();
   function requestFrame() {
     if (active && !pending && !document.hidden) pending = requestAnimationFrame(render);
   }
@@ -256,6 +257,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     // Leave the upper part of the screen clear at reading distance.
     canvas.classList.toggle("close-up", atDoor(camera.position) ||
       targets.some(t => t.position.distanceTo(camera.position) < 2.7));
+    room.plan.animate?.(reduced.matches ? 0 : time);
     orbit.update(room.id, camera.position, reduced.matches ? 0 : time);
     renderer.render(scene, camera);
     if (liftState === "arrived" && destination) enter(destination);
@@ -267,7 +269,12 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     // Animate the view at a lower idle rate. Input still requests an immediate frame.
     const crewDeck = room.id === "quarters" || room.id === "lounge";
     if (!pending && (crewDeck || (!reduced.matches && !inCabin(camera.position)))) {
-      idle = window.setTimeout(requestFrame, crewDeck && local?.walking ? 32 : 72);
+      // Do not throttle a walk or pivot just because the player is still.
+      const visible = local && sameArea(room.id, camera.position, local) &&
+        crewScreen.set(local.x, 0.94, local.z).project(camera).z < 1 &&
+        Math.abs(crewScreen.x) < 1.42 && Math.abs(crewScreen.y) < 2;
+      if (visible && !reduced.matches) requestFrame();
+      else idle = window.setTimeout(requestFrame, visible ? 32 : 72);
     }
   }
 
@@ -405,7 +412,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       requestFrame();
     },
     transfer(id: string, container: string) {
-      return !room.elevator.traveling && objects.transfer(id, container);
+      const moved = !room.elevator.traveling && objects.transfer(id, container);
+      if (moved) requestFrame();
+      return moved;
     },
     kit(container?: string) {
       const kit = objects.kit(container);
@@ -428,6 +437,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       let point = storage ? room.plan.objects?.find(o => o.id === storage) :
         target === "cabin" ? { x: 0, z: cabinDoorZ - 3 } : targets.find(t => t.id === target)?.position;
       if (!point) return;
+      // Aim at the opening of the inner sliding door.
+      if (target === "wardrobe") point = { x: point.x, z: point.z - 0.39 };
       if (inOffice(camera.position) !== inOffice(point)) return faceOffice();
       stop();
       objects.stand();

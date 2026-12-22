@@ -344,28 +344,22 @@ function library(m: Model, objects: Prop[]) {
 }
 
 // The outer panel on each rail stays fixed. Its partner slides across it,
-// exposing the hanging space and folded clothes on the shelf below.
+// exposing three lit shelves behind the inner door.
 function wardrobe(m: Model, closet: T.Group, side: number) {
   const unit = group(closet, side * 0.866, 0, 0);
   m.box(unit, slate, 0, 1.444, -0.411, 1.732, 2.888, 0.112);
   for (const x of [-0.845, 0.845]) m.box(unit, graphite, x, 1.444, 0, 0.042, 2.888, 0.876);
-  for (const y of [0.08, 0.807, 2.826]) {
+  for (const y of [0.08, 2.826]) {
     m.box(unit, graphite, 0, y, -0.033, 1.727, 0.115, 0.779);
   }
-  m.strip(unit, light, 0, 2.758, 0.117, 1.582, 0.025, 0.118);
-  m.box(unit, silver, 0, 2.581, -0.104, 1.657, 0.028, 0.028);
-  for (let i = 0; i < 3; i++) {
-    const x = -side * (0.291 + i * 0.185);
-    const color = covers[i + (side < 0 ? 1 : 3)];
-    const shirt = group(unit, x, 1.752, -0.107);
-    shirt.rotation.y = 0.278;
-    m.box(shirt, silver, 0, 0.726, 0, 0.017, 0.209, 0.018);
-    m.box(shirt, color, 0, 0, 0, 0.124, 1.339, 0.418, 0.061);
-    m.box(shirt, color, 0, 0.276, 0, 0.134, 0.618, 0.56, 0.064);
-    m.box(shirt, cream, 0, 0.652, 0, 0.127, 0.086, 0.222, 0.039);
-    m.box(shirt, apricot, 0, 0.111, 0.282, 0.116, 0.022, 0.014);
-    m.box(unit, color, -side * 0.487, 0.21 + 0.133 * i, -0.009, 0.51, 0.132, 0.511, 0.059);
-  }
+  const shelves = [1.117, 0.488, 2.013].map((y, i) => {
+    m.box(unit, woven, 0, y - 0.036, -0.012, 1.646, 0.072, 0.723, 0.019);
+    m.strip(unit, silver, 0, y - 0.026, 0.349, 1.61, 0.008, 0.005);
+    const ceiling = [1.941, 1.045, 2.768][i];
+    m.strip(unit, light, 0, ceiling - 0.011, 0.214, 1.56, 0.016, 0.054);
+    m.pool(unit, light, 0.25, -side * 0.414, ceiling - 0.112, -0.35, 1.21, 0.82);
+    return { contents: group(unit, -side * 0.414, y, 0.118), width: 0.772, height: ceiling - y - 0.058, depth: 0.439 };
+  });
 
   const panel = new Model();
   const leaf = 0.415 * side;
@@ -381,7 +375,7 @@ function wardrobe(m: Model, closet: T.Group, side: number) {
   const sliding = panel.bake();
   sliding.position.set(-leaf, 0, 0.466);
   unit.add(sliding);
-  return (open: number) => { sliding.position.x = leaf * (2 * open - 1); };
+  return { shelves, move(open: number) { sliding.position.x = leaf * (2 * open - 1); } };
 }
 
 function dresserDrawers(m: Model, dresser: T.Group) {
@@ -403,11 +397,13 @@ function dresserDrawers(m: Model, dresser: T.Group) {
     top.box(top.root, silver, x, 0.798, -0.231, 1.239, 0.229, 0.031);
     for (const s of [-1, 1]) top.box(top.root, silver, x + 0.61 * s, 0.8, 0.044, 0.03, 0.226, 0.559);
     top.box(top.root, woven, x, 0.719, 0.053, 1.18, 0.018, 0.513);
-    top.box(top.root, apricot, x - 0.368, 0.769, 0.116, 0.356, 0.089, 0.289, 0.044);
   }
   const drawers = top.bake();
   dresser.add(drawers);
-  return (open: number) => { drawers.position.z = 0.452 * open; };
+  const shelves = [-0.658, 0.658].map(x => ({
+    contents: group(drawers, x, 0.729, 0.109), width: 1.157, height: 0.242, depth: 0.368,
+  }));
+  return { shelves, move(open: number) { drawers.position.z = 0.49 * open; } };
 }
 
 function aft(m: Model) {
@@ -486,11 +482,11 @@ function privateCabin(m: Model) {
       x: 5.015, y: 1.43, z: 4.15, width: 3.492, height: 2.86, depth: 0.53, angle: -turn },
     { id: "quarters-caelus", name: "Enamel model of Caelus", description: "The silversmith fitted a single tilted disc around the globe. Up close, fine grooves divide the rings.",
       x: 4.866, y: 1.484, z: 4.15, width: 0.637, height: 0.446, depth: 0.637, action: "records" },
-    { id: "quarters-locker", name: "Left wardrobe", storage: true, description: "A sliding panel covers spare uniforms and a shelf of folded shirts.",
+    { id: "quarters-locker", name: "Left wardrobe", storage: true, description: "The door glides along a recessed track. A strip of warm light runs under each shelf.",
       x: -4.76, y: 1.446, z: 8.486, width: 1.05, height: 2.892, depth: 1.732 },
-    { id: "quarters-locker-2", name: "Right wardrobe", storage: true, description: "A faint draft carries the smell of clean laundry through the vents.",
+    { id: "quarters-locker-2", name: "Right wardrobe", storage: true, description: "A quiet fan draws air through the vents to keep the shelves dry.",
       x: -4.76, y: 1.446, z: 6.754, width: 1.05, height: 2.892, depth: 1.732 },
-    { id: "quarters-dresser", name: "Dresser", storage: true, description: "The top drawers are shallow enough for gloves and folded scarves. The bottom pair take a whole set of duty clothes.",
+    { id: "quarters-dresser", name: "Dresser", storage: true, description: "The shallow drawers slide out together. A soft lining keeps your things from rattling.",
       x: -4.91, y: 0.553, z: 3.95, width: 0.788, height: 1.106, depth: 2.845 },
     { id: "quarters-chart", name: "Star chart", description: "Two hemispheres of a familiar night sky. Gold dots mark the stars bright enough to steer by from the ground.",
       x: -5.336, y: 2.24, z: 3.95, width: 0.094, height: 1.481, depth: 2.519 },
@@ -561,7 +557,7 @@ export function quarters(m: Model): RoomPlan {
   const objects = cabin.objects.map(shift);
   const hall = hallway(m, objects);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const storage = Object.entries(cabin.storage).map(([id, move]) => ({ id, move, open: false, fraction: 0 }));
+  const storage = Object.entries(cabin.storage).map(([id, part]) => ({ id, ...part, open: false, fraction: 0 }));
   return {
     objects,
     spots: cabin.spots.map(shift),
@@ -569,6 +565,7 @@ export function quarters(m: Model): RoomPlan {
     setLight: cabin.setLight,
     residence: {
       get open() { return hall.open; },
+      shelves: Object.fromEntries(storage.map(s => [s.id, s.shelves])),
       step(p, dt, imani) {
         let moving = hall.step(p, dt, imani);
         for (const part of storage) {

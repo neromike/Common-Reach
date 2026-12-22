@@ -125,26 +125,13 @@ kbd {
   background: #02091270;
 }
 .marker:not(.near) kbd { display: none; }
-.walk-hint, .view-tools {
+.view-tools {
   position: absolute;
   display: flex;
   bottom: 32px;
   height: 46px;
   align-items: center;
 }
-.walk-hint {
-  left: var(--edge);
-  flex-direction: column;
-  align-items: start;
-  justify-content: center;
-  gap: 8px;
-  color: #dfebf1;
-  font-size: .82rem;
-  pointer-events: none;
-  text-shadow: 0 1px 4px black;
-}
-.walk-hint span { display: flex; align-items: center; gap: 3px; }
-.walk-hint .icon, .walk-hint kbd:last-child { margin-right: 6px; }
 .pocket {
   display: flex; gap: 8px; align-items: center; position: absolute;
   bottom: 32px; left: 50%; transform: translateX(-50%);
@@ -156,7 +143,7 @@ canvas.riding + div .arriving {
   display: flex; gap: 12px; align-items: center; border-radius: 12px;
   padding: 20px; background: #071723ef; border-bottom: 3px solid var(--mint);
 }
-canvas.riding + div :is(.pocket, .view-tools, .walk-hint, .joystick, .assignment) { display: none; }
+canvas.riding + div :is(.pocket, .view-tools, .joystick, .assignment) { display: none; }
 .pocket button.examine {
   position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); gap: 6px;
 }
@@ -191,7 +178,6 @@ canvas.riding + div :is(.pocket, .view-tools, .walk-hint, .joystick, .assignment
 }
 .joystick div { width: 42px; height: 42px; background: #bfd9ff4a; border: 1px solid #fffb; border-radius: 50%; }
 @media (max-width: 1120px), (pointer: coarse) {
-  .walk-hint { display: none; }
   .view-tools { bottom: calc(var(--bottom) + 14px); }
 }
 @media (pointer: coarse), (max-width: 720px) {
@@ -221,7 +207,6 @@ canvas.riding + div :is(.pocket, .view-tools, .walk-hint, .joystick, .assignment
   .assignment { top: var(--top); width: auto; }
   .assignment p, .assignment .eyebrow { display: none; }
   .assignment h1 { font-size: 1.1rem; margin: 4px 0 0; }
-  .walk-hint { display: none; }
   .marker i { height: 10px; }
   .joystick { width: 80px; height: 80px; }
   .view-tools .office-link {

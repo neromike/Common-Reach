@@ -1,7 +1,8 @@
 import * as T from "three";
 import { decal, group, Model, texture } from "./model";
 import { carpet, cream, cyan, graphite, ivory, pearl, silver, slate, teal } from "./finishes";
-import type { Meal, Prop, RoomPlan } from "./room";
+import { replicator } from "./replicator";
+import { mealNames, type Meal, type Prop, type RoomPlan } from "./room";
 
 const ocean = 0x28776f, fig = 0x533650, ember = 0xc75240, plum = 0x33273d;
 const saffron = 0xe7a557, coral = 0xee8457, brass = 0xe2a45d, light = 0xffd89c;
@@ -119,12 +120,12 @@ function pendant(m: Model, parent: T.Group, x: number, height: number, z: number
   }
 }
 
-// Bake each pair of dishes once, independent of the permanent table setting.
-function serving(meal: Meal) {
+// Use the same dish for the table setting and the replicator sample.
+function serving(meal: Meal, preview = false) {
   const m = new Model();
-  for (const side of [-1, 1]) {
-    const dish = group(m.root, 0, 0.024, side * 0.354);
-    dish.rotation.y = side === 1 ? 0 : Math.PI;
+  for (const side of preview ? [0] : [-1, 1]) {
+    const dish = group(m.root, 0, preview ? 0 : 0.024, side * 0.354);
+    dish.rotation.y = side < 0 ? Math.PI : 0;
     if (meal === "toast") {
       for (let i = 0; i < 2; i++) {
         const slice = group(dish, i * 0.081 - 0.04, i * 0.036, 0);
@@ -141,7 +142,7 @@ function serving(meal: Meal) {
           r * Math.sin(a), new T.SphereGeometry(0.049, 9, 6));
       }
     } else {
-      dish.rotation.y += 1.02;
+      dish.rotation.y += preview ? -0.18 : 1.02;
       m.part(dish, teal, 0, 0.101, 0, new T.SphereGeometry(0.119, 18, 12)).scale.y = 0.88;
       m.part(dish, silver, 0, 0.202, 0, new T.CylinderGeometry(0.04, 0.084, 0.039, 20));
       m.part(dish, graphite, 0, 0.222, 0, new T.SphereGeometry(0.021, 10, 7));
@@ -182,42 +183,6 @@ function breakfast(m: Model, table: T.Group) {
   }
   setMeal("toast");
   return setMeal;
-}
-
-function replicator(m: Model, bay: T.Group) {
-  // One wall unit. A retractable cover sits over the induction cradle.
-  m.pool(bay, 0, 0.61, 0, 0.016, -0.381, 4.58, 1.78).rotation.x = -halfPi;
-  m.box(bay, graphite, 0, 1.439, -0.395, 2.247, 2.764, 0.315, 0.154);
-  m.box(bay, ivory, 0, 1.45, -0.261, 2.136, 2.664, 0.352, 0.171);
-  m.box(bay, ocean, 0, 1.52, -0.093, 1.928, 2.261, 0.138, 0.068);
-  m.box(bay, brass, 0, 1.47, -0.029, 1.49, 1.062, 0.117, 0.056);
-  m.box(bay, graphite, 0, 1.472, 0.016, 1.418, 0.981, 0.079, 0.039);
-  m.box(bay, ivory, 0, 0.99, 0.217, 1.742, 0.145, 0.696, 0.069);
-  m.box(bay, plum, 0, 2.12, 0.173, 1.784, 0.462, 0.711, 0.13);
-  m.strip(bay, light, 0, 1.884, 0.236, 1.27, 0.016, 0.282);
-  const display = texture(704, 144, c => {
-    c.fillStyle = "#192635";
-    c.fillRect(0, 0, 704, 144);
-    c.fillStyle = "#ffd58c";
-    for (let j = 0; j < 3; j++) c.fillRect(32 + j * 16, 96 - 24 * j, 92 - j * 32, 13);
-    c.fillStyle = "#fff5d8";
-    c.font = "bold 74px monospace";
-    c.fillText("REPLICATOR", 172, 98);
-  });
-  decal(bay, display, 0, 2.12, 0.531, 1.423, 0.291);
-  for (const s of [-1, 1]) {
-    m.strip(bay, light, s * 0.636, 1.471, 0.061, 0.016, 0.762, 0.014);
-    for (let j = 0; j < 4; j++) m.box(bay, graphite, s * 0.46, 0.548 + j * 0.07, -0.02, 0.603, 0.025, 0.023);
-  }
-  m.part(bay, graphite, 0, 1.083, 0.298, new T.CylinderGeometry(0.261, 0.27, 0.052, 32));
-  m.part(bay, light, 0, 1.115, 0.298, new T.CylinderGeometry(0.24, 0.24, 0.017, 32), true);
-  m.part(bay, cream, 0, 1.138, 0.298, new T.CylinderGeometry(0.226, 0.203, 0.031, 32));
-  m.part(bay, silver, 0, 1.151, 0.298, new T.SphereGeometry(0.206, 24, 10, 0, 2 * Math.PI, 0, halfPi));
-  m.part(bay, graphite, 0, 1.377, 0.298, new T.SphereGeometry(0.039, 12, 8));
-  m.pool(bay, 0xffa251, 0.33, 0, 1.412, 0.145, 1.58, 1.4);
-  const lamp = new T.PointLight(0xffcf8d, 0.76, 1.8);
-  lamp.position.set(0, 1.731, 0.388);
-  bay.add(lamp);
 }
 
 function telescope(m: Model, base: T.Group) {
@@ -374,20 +339,22 @@ export function lounge(m: Model): RoomPlan {
   }
   mark(table, "orange", "Fresh orange", "A round, fragrant orange. The rind still carries a few drops from the misting cycle.",
     [0.52, 0.914, 0], [0.14, 0.14, 0.14], { item: "orange" });
+  const unit = place(m.root, 4.16, 5.86, 2.25, 1.14, -halfPi);
+  const galley = replicator(m, unit, meal => serving(meal, true));
   function setMeal(choice: Meal) {
     showDish(choice);
-    const [name, description] = {
-      toast: ["Citrus toast", "Sourdough with orange marmalade. A few grains of salt sparkle on the crust."],
-      fruit: ["Orchard bowl", "Chilled pear slices, grapes and strawberries."],
-      tea: ["Tea for two", "Steam from the pot smells of black tea and orange peel."],
+    galley.setMeal(choice);
+    const name = mealNames[choice];
+    const description = {
+      toast: "Sourdough with orange marmalade. A few grains of salt sparkle on the crust.",
+      fruit: "Chilled pear slices, grapes and strawberries.",
+      tea: "Steam from the pot smells of black tea and orange peel.",
     }[choice];
     for (const plate of plates) Object.assign(plate, { name, description });
   }
   setMeal("toast");
 
-  const unit = place(m.root, 4.16, 5.86, 2.25, 1.14, -halfPi);
-  replicator(m, unit);
-  mark(unit, "fabricator", "Replicator", "The cover keeps the heat in. Choose a dish here to change what’s served at the crew table.",
+  mark(unit, "fabricator", "Replicator", "A band of light sweeps over a sample serving. Choose a dish here to change what’s served at the crew table.",
     [0, 1.426, 0], [2.247, 2.767, 1.137], { action: "fabricator" });
 
   const scope = place(m.root, 0, -2.29, 0.76, 0.89);
@@ -432,7 +399,7 @@ export function lounge(m: Model): RoomPlan {
   citrus("aft-tree", -3.85, 7.873, halfPi, "Several clusters of small oranges hang from the lower branches.");
 
   return {
-    solids, objects, setMeal,
+    solids, objects, setMeal, animate: galley.animate,
     spots: [
       { id: "meal", x: table.position.x, y: 1.17, z: table.position.z },
       { id: "observe", x: scope.position.x, y: 1.55, z: scope.position.z },

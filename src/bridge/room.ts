@@ -1,4 +1,4 @@
-import type { Mesh } from "three";
+import type { Group, Mesh } from "three";
 import type { Readouts } from "./instruments";
 import type { Solid } from "./locations";
 
@@ -20,7 +20,8 @@ export const activities = {
 } as const;
 export type Activity = keyof typeof activities;
 
-export type Meal = "toast" | "fruit" | "tea";
+export const mealNames = { toast: "Citrus toast", fruit: "Orchard bowl", tea: "Tea for two" };
+export type Meal = keyof typeof mealNames;
 export type Preferences = { evening: boolean; meal: Meal };
 
 export type ItemKind = "tree" | "mug" | "book" | "orange" | "plant" | "tool";
@@ -46,16 +47,25 @@ export interface Prop {
 
 type SolidPosition = Pick<Solid, "x" | "z">;
 
+export interface Shelf {
+  contents: Group;
+  width: number;
+  height: number;
+  depth: number;
+}
+
 export interface RoomPlan {
   objects?: Prop[];
   residence?: {
     readonly open: number;
+    shelves: Record<string, Shelf[]>;
     step(p: SolidPosition, dt: number, imani?: SolidPosition): boolean;
     setStorage(id: string, open: boolean): void;
   };
   spots: { id: Activity; x: number; y: number; z: number; surface?: Mesh }[];
   solids: Solid[];
   update?(readouts: Readouts): void;
+  animate?(time: number): void;
   setMeal?(choice: Meal): void;
   setLight?(evening: boolean): void;
 }

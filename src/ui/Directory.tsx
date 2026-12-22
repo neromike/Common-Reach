@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { activities, rooms, roomList, type Activity, type Meal, type Room } from "../bridge/room";
+import { activities, mealNames, rooms, roomList, type Activity, type Meal, type Room } from "../bridge/room";
 import { places, positions } from "../bridge/consoles";
 import { Icon, type IconName } from "./Icon";
 import { useGame } from "./navigation";
@@ -19,10 +19,10 @@ export const activityIcons: Record<Activity, IconName> = {
   meal: "chat", observe: "survey", fabricator: "meal",
 };
 
-const meals = {
-  toast: ["Citrus toast", "Sourdough, orange marmalade and a little sea salt."],
-  fruit: ["Orchard bowl", "Sliced pears, green grapes and strawberries."],
-  tea: ["Tea for two", "A pot of black tea steeped with orange peel."],
+const mealDescriptions = {
+  toast: "Sourdough, orange marmalade and a little sea salt.",
+  fruit: "Sliced pears, green grapes and strawberries.",
+  tea: "A pot of black tea steeped with orange peel.",
 } as const;
 
 export function activityName(id: Activity, evening: boolean, complete: boolean) {
@@ -82,10 +82,10 @@ function Replicator() {
     <h2>Table for two</h2>
     <p>Choose a serving for the window table. The galley runs on its own supply of ingredients.</p>
     <div className="deck-list">
-      {(Object.keys(meals) as Meal[]).map(meal =>
+      {(Object.keys(mealNames) as Meal[]).map(meal =>
         <button key={meal} aria-pressed={travel.home.meal === meal} onClick={() => travel.serve(meal)}>
           <Icon name={meal === "tea" ? "tea" : "meal"} />
-          <span className="deck-description"><strong>{meals[meal][0]}</strong><small>{meals[meal][1]}</small></span>
+          <span className="deck-description"><strong>{mealNames[meal]}</strong><small>{mealDescriptions[meal]}</small></span>
           {travel.home.meal === meal && <Icon name="check" />}
         </button>)}
     </div>

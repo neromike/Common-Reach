@@ -119,3 +119,22 @@ export function walk(p: Point, dx: number, dz: number, open: number, area = brid
     }
   }
 }
+
+// Start just beyond the cushion. If a table blocks the way, slide along
+// the seat to the nearest clear aisle, preferring the side we approached.
+export function standFromSeat(seat: Solid, yaw: number, origin: Point, area: ReturnType<typeof walkArea>) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const side = (origin.x - seat.x) * cos - (origin.z - seat.z) * sin < 0 ? -1 : 1;
+  const forward = seat.depth / 2 + 0.31;
+  for (let i = 0; i <= 16; i++) {
+    const offset = side * 0.21 * Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+    const x = seat.x - forward * sin + offset * cos;
+    const z = seat.z - forward * cos - offset * sin;
+    const p = { x, z };
+    walk(p, 0, 0, 0, area);
+    if (Math.hypot(p.x - x, p.z - z) > 0.001) continue;
+    walk(p, -sin * 0.38, -cos * 0.38, 0, area);
+    if (Math.hypot(p.x - x + sin * 0.38, p.z - z + cos * 0.38) < 0.001) return { x, z };
+  }
+  return origin;
+}

@@ -24,7 +24,6 @@ const drawings = {
   close: "M6 6l12 12m0-12L6 18",
   reset: "M4 10a8 8 0 1 1 1 7M4 4v6h6",
   arrow: "M3 12h17M14 6l6 6-6 6",
-  mouse: "M5 10a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0z M12 7v4",
   check: "M4 12l5 5L20 6",
   signal: "M2 12h3l3-9 4 18 4-15 2 6h4",
   notebook: "M5 3h14v18H5zm-2 4h4m-4 5h4m-4 5h4m3-9h5m-5 4h5",

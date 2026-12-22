@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { walkTo } from "./walking";
-import { fieldOfView, inCabin, inOffice, lift, office, podium, walk, walkArea } from "../src/bridge/locations";
+import { fieldOfView, inCabin, inOffice, lift, office, podium, standFromSeat, walk, walkArea } from "../src/bridge/locations";
 
 // The hosted runner rasterizes WebGL on shared CPUs. Keep the full CSS
 // viewport, controls and animations while shading fewer pixels per frame.
@@ -69,6 +69,24 @@ test("furniture and walls block large movement steps on each deck", () => {
     expect(p.z).toBe(area.forward);
     walk(p, -40, 0, 0, area);
     expect(p.x).toBe(-area.width);
+  }
+});
+
+test("all three sofa cushions give a clear forward step around the coffee table", () => {
+  const sofa = { x: 3.694, z: 0.69, width: 3.45, depth: 1.104, angle: -Math.PI / 2 };
+  const table = { x: 2.459, z: 0.69, width: 2.059, depth: 0.861, angle: -Math.PI / 2 };
+  const area = walkArea("lounge", [sofa, table]);
+  for (const approach of [-1, 1]) {
+    for (const cushion of [-1, 0, 1]) {
+      const seat = { ...sofa, z: sofa.z + cushion * 1.008 };
+      const standing = standFromSeat(seat, Math.PI / 2, { x: 2, z: approach * 3 }, area);
+      const start = { ...standing };
+      expect(start.x).toBeLessThan(sofa.x - 0.8);
+      expect(Math.abs(start.z - table.z)).toBeGreaterThan(table.width / 2 + 0.26);
+      walk(standing, -1, 0, 0, area);
+      expect(standing.x).toBeCloseTo(start.x - 1);
+      expect(standing.z).toBeCloseTo(start.z);
+    }
   }
 });
 
@@ -281,6 +299,34 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await expect(page.getByRole("banner")).toContainText("08:00");
 });
 
+test("walking forward after sitting faces away from the sofa, even after looking around", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("meridian.ship", JSON.stringify({ room: "lounge" })));
+  await page.goto("./");
+  await expect(button(page, "Inventory")).toBeEnabled({ timeout: 20000 });
+  await expect(page.getByText("Drag to look", { exact: true })).toHaveCount(0);
+  const drag = async (dx: number, dy: number) => {
+    await page.mouse.move(340, 320);
+    await page.mouse.down();
+    await page.mouse.move(340 + dx, 320 + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(250, 81);
+  await walkTo(page, button(page, "Sit on Sofa · 3"));
+  await page.mouse.click(640, 360);
+  await expect(button(page, "Stand up")).toBeVisible();
+  await drag(170, -25);
+  await page.keyboard.press("w");
+  await expect(button(page, "Stand up")).toBeHidden();
+  // The crew table is across the room from the sofa, behind the approach.
+  const distance = page.locator(".target-meal .waypoint small");
+  await expect(distance).toBeVisible();
+  const initial = parseFloat(await distance.innerText());
+  await page.keyboard.down("w");
+  try {
+    await expect.poll(async () => parseFloat(await distance.innerText()), { timeout: 10000 }).toBeLessThan(initial - 0.6);
+  } finally { await page.keyboard.up("w"); }
+});
+
 test("the café table setting persists and only shared breakfast advances time", async ({ page }) => {
   await start(page);
   await ride(page, "Observation lounge");
@@ -308,6 +354,7 @@ test("the café table setting persists and only shared breakfast advances time",
 
 
 test("click cabin storage, walk away, then retrieve a saved item from the same wardrobe", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     if (localStorage.getItem("meridian.ship")) return;
     localStorage.setItem("meridian.ship", JSON.stringify({ room: "quarters" }));
@@ -324,15 +371,24 @@ test("click cabin storage, walk away, then retrieve a saved item from the same w
     await page.mouse.click(640, 360);
     await expect(panel).toContainText("Left wardrobe");
   };
+  // Check the scene behind the inventory panel as well as the saved list.
+  // Reduced motion keeps the camera and cabinet still between transfers.
+  const shelf = () => page.screenshot({ clip: { x: 545, y: 140, width: 225, height: 220 }, scale: "css" });
   await open();
+  await expect(panel).toContainText("Empty");
+  const empty = await shelf();
   await button(page, "Orange tree Store").click();
   await expect(panel).toContainText("Orange tree stored");
+  await expect.poll(async () => (await shelf()).equals(empty)).toBe(false);
   await page.keyboard.down("s");
   try { await expect(panel).toBeHidden({ timeout: 15000 }); }
   finally { await page.keyboard.up("s"); }
   await page.reload();
   await open();
+  const saved = await shelf();
   await button(page, "Orange tree Take").click();
+  await expect(panel).toContainText("Empty");
+  await expect.poll(async () => (await shelf()).equals(saved)).toBe(false);
   await page.keyboard.press("Escape");
   await approach(page, "Dresser", "Open Dresser");
   await page.mouse.click(640, 360);

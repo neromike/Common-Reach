@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { angleDelta } from "../src/bridge/path";
 import { inCabin, lift, walk, walkArea } from "../src/bridge/locations";
 import { cabinDoorZ, hallHalfWidth, imaniDoorZ } from "../src/bridge/residential";
-import { blocksCrewRoute, imaniPeriod, imaniRoutine, sampleImani } from "../src/bridge/routine";
+import { blocksCrewRoute, imaniGait, imaniPeriod, imaniRoutine, sampleImani } from "../src/bridge/routine";
 
 test("crew quarters have one accessible cabin even while Imani's door is open", () => {
   const area = walkArea("quarters", []);
@@ -56,4 +57,49 @@ test("Imani can hold a shared lift and exit on her selected deck", () => {
   expect(away.room).toBe("lounge");
   expect(away.inCabin).toBe(false);
   expect(away.walking).toBe(true);
+});
+
+test("Imani follows the bends at walking pace and keeps moving across the routine seam", () => {
+  // Cabin door, window, table approach, return to the lift and back home.
+  for (const [start, end] of [[-550, 5700], [20100, 22600], [27400, 29900], [33700, 35800], [50600, 55400]]) {
+    let last = sampleImani(start);
+    let slowest = Infinity, fastestTurn = 0, totalTurn = 0;
+    for (let t = start + 50; t <= end; t += 50) {
+      const p = sampleImani(t);
+      const turn = Math.abs(angleDelta(last.yaw, p.yaw));
+      totalTurn += turn;
+      fastestTurn = Math.max(fastestTurn, turn);
+      slowest = Math.min(slowest, Math.hypot(last.x - p.x, last.z - p.z) / 0.05);
+      last = p;
+    }
+    expect(slowest).toBeGreaterThan(0.65);
+    expect(fastestTurn).toBeLessThan(0.14);
+    expect(totalTurn).toBeGreaterThan(0.21);
+  }
+});
+
+test("footprints hold through turns, alternate support and match across the loop", () => {
+  const feet = (t: number) => [-1, 1].map(side => imaniGait.footfall(sampleImani(t).time, side));
+  const planted = [0, 0], lifted = [0, 0];
+  let maxStep = 0, maxLift = 0;
+  let last = feet(0);
+  for (let time = 10; time <= imaniPeriod; time += 10) {
+    const current = feet(time);
+    maxLift = Math.max(maxLift, Math.min(...current.map(f => f.y)));
+    for (const [i, f] of current.entries()) {
+      const travel = Math.hypot(f.x - last[i].x, f.z - last[i].z);
+      maxStep = Math.max(maxStep, travel);
+      if (time >= 2600 && time <= 4400) {
+        if (travel < 0.00001 && f.y < 0.087) planted[i]++;
+        if (f.y > 0.13) lifted[i]++;
+      }
+    }
+    last = current;
+  }
+  expect(Math.min(...planted)).toBeGreaterThan(30);
+  expect(Math.min(...lifted)).toBeGreaterThan(15);
+  expect(maxStep).toBeLessThan(0.065);
+  expect(maxLift).toBeLessThan(0.119);
+  expect(feet(imaniPeriod)).toEqual(feet(0));
+  expect(imaniGait.bodyMotion(sampleImani(24500)).swing).toBeCloseTo(0);
 });

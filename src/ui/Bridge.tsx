@@ -259,10 +259,6 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
           stick.current!.style.transform = "";
           scene.current?.move(0, 0);
         }}><div ref={stick} /></div>
-      <div className="walk-hint">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
-        <span><Icon name="mouse" /> Drag to look</span>
-      </div>
       <div className="arriving" role="status"><Icon name="lift" />Turbolift · Deck {current.deck} · {current.name}</div>
       <div className="pocket">
         <button hidden className="examine" ref={prompt} onClick={() => inspect(scene.current?.aimedAt() ?? null)}>
