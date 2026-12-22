@@ -1,0 +1,279 @@
+@import "@fontsource/space-grotesk/latin-500.css";
+@import "@fontsource/space-grotesk/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+:root {
+  --edge: clamp(22px, 4vw, 80px);
+  --mint: #91f6e0;
+  --stroke: 1px solid #cceaff40;
+  font:
+    500 15px "Space Grotesk",
+    sans-serif;
+  color: #f4faff;
+  background: #040812;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#space {
+  cursor: grab;
+  outline-offset: -3px;
+}
+#space:active {
+  cursor: grabbing;
+}
+header,
+footer,
+.brand,
+.commands,
+.label,
+.hint,
+.zoom,
+button {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  pointer-events: none;
+}
+header {
+  top: 4vh;
+  gap: 24px;
+}
+.brand {
+  gap: 13px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.brand svg {
+  width: 42px;
+  height: 42px;
+  color: var(--mint);
+}
+.subtitle {
+  border-left: var(--stroke);
+  padding-left: 24px;
+  color: #acb9c8;
+}
+button,
+.zoom,
+section {
+  background: #0c1725bf;
+  border: var(--stroke);
+  border-radius: 24px;
+  backdrop-filter: blur(12px);
+}
+button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  gap: 10px;
+}
+button:hover,
+button:focus-visible,
+#info[aria-expanded="true"] {
+  background: #24414c;
+  border-color: var(--mint);
+}
+#spin {
+  margin-left: auto;
+  width: auto;
+  border: none;
+  background: none;
+  font-size: 14px;
+}
+i {
+  display: block;
+  width: 34px;
+  padding: 3px;
+  border-radius: 16px;
+  background: #647180;
+}
+i:after {
+  content: "";
+  display: block;
+  background: #071721;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+[aria-pressed="true"] i {
+  background: var(--mint);
+}
+[aria-pressed="true"] i:after {
+  margin-left: auto;
+}
+main {
+  position: absolute;
+  left: var(--edge);
+  bottom: 6vh;
+  text-shadow: 0 2px 12px #020913;
+}
+.label,
+dt {
+  font:
+    400 13px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--mint);
+  gap: 16px;
+}
+.line {
+  width: 45px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.65;
+}
+h1 {
+  font-size: clamp(58px, 7vw, 124px);
+  font-weight: 500;
+  letter-spacing: -0.065em;
+  margin: 10px 0 24px;
+  line-height: 1.05;
+}
+.commands {
+  gap: 10px;
+}
+#info {
+  margin-left: 6px;
+  width: auto;
+  padding: 0 20px;
+}
+#info svg {
+  width: 18px;
+  color: var(--mint);
+}
+section {
+  position: absolute;
+  bottom: calc(100% + 22px);
+  width: 260px;
+  padding: 10px 20px;
+  background: #091524ed;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 14px;
+  align-items: center;
+}
+dt {
+  font-size: 11px;
+}
+dd {
+  margin: 0;
+  text-align: right;
+}
+footer {
+  bottom: 6vh;
+  justify-content: flex-end;
+}
+.zoom button {
+  border: none;
+  background: transparent;
+  font-size: 24px;
+}
+.zoom button:hover {
+  color: var(--mint);
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #acbacb;
+  font-size: 14px;
+  gap: 10px;
+}
+.hint svg {
+  width: 17px;
+}
+p {
+  position: absolute;
+  top: 35%;
+  text-align: center;
+  width: 100%;
+}
+@media (max-width: 970px) {
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .subtitle,
+  #full {
+    display: none;
+  }
+  .brand {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .brand svg {
+    width: 32px;
+  }
+  header {
+    gap: 0;
+    top: 2vh;
+  }
+  #spin {
+    font-size: 12px;
+  }
+  main,
+  footer {
+    bottom: 5vh;
+  }
+  .zoom {
+    flex-direction: column;
+  }
+  .zoom button {
+    width: 40px;
+    height: 40px;
+  }
+  .commands {
+    gap: 6px;
+  }
+  #info {
+    padding: 0 12px;
+  }
+  .label {
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) {
+  h1 {
+    font-size: 40px;
+    margin: 4px 0 10px;
+  }
+  section {
+    bottom: 55px;
+  }
+  .hint {
+    display: none;
+  }
+}
+[hidden] {
+  display: none;
+}
