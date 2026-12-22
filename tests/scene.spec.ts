@@ -8,7 +8,7 @@ for (const width of [1280, 390]) {
       if (m.type() === "error") errors.push(m.text());
     });
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("./", { waitUntil: "networkidle" });
+    await page.goto("./survey.html", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading")).toHaveText("Caelus");
     await expect(page.locator("p")).toBeHidden();
     await page.locator("#spin").click();

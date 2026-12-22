@@ -70,10 +70,16 @@ svg {
   height: 42px;
   color: var(--mint);
 }
-.subtitle {
+.return {
+  pointer-events: auto;
+  text-decoration: none;
   border-left: var(--stroke);
   padding-left: 24px;
   color: #acb9c8;
+  line-height: 44px;
+}
+.return:hover {
+  color: var(--mint);
 }
 button,
 .zoom,
@@ -223,16 +229,21 @@ p {
   }
 }
 @media (max-width: 700px) {
-  .subtitle,
+  .return {
+    border: none;
+    padding: 0 6px;
+    font-size: 12px;
+  }
   #full {
     display: none;
   }
   .brand {
-    font-size: 13px;
+    font-size: 0;
     gap: 8px;
   }
   .brand svg {
     width: 32px;
+    height: 32px;
   }
   header {
     gap: 0;

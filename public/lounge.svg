@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 700 510" fill="none">
+  <defs>
+    <radialGradient id="sky" cx=".72" cy=".55" r=".68">
+      <stop stop-color="#fcbd81"/><stop offset=".32" stop-color="#916d71"/>
+      <stop offset=".68" stop-color="#264357"/><stop offset="1" stop-color="#0e1c30"/>
+    </radialGradient>
+    <linearGradient id="cloud" x2=".22" y2="1">
+      <stop stop-color="#fff7ca"/><stop offset=".08" stop-color="#abd6c5"/>
+      <stop offset=".28" stop-color="#408994"/><stop offset=".65" stop-color="#124052"/>
+      <stop offset="1" stop-color="#162a40"/>
+    </linearGradient>
+    <linearGradient id="wood" x1=".3" x2=".4" y2="1">
+      <stop stop-color="#7f4836"/><stop offset=".24" stop-color="#c5794c"/>
+      <stop offset="1" stop-color="#271f28"/>
+    </linearGradient>
+    <linearGradient id="china">
+      <stop stop-color="#f4b479"/><stop offset=".12" stop-color="#fff3c8"/>
+      <stop offset=".45" stop-color="#ad7863"/><stop offset=".72" stop-color="#5a494d"/>
+      <stop offset="1" stop-color="#8d5e49"/>
+    </linearGradient>
+    <pattern id="stars" width="167" height="151" patternUnits="userSpaceOnUse">
+      <path stroke="#e3fbff" stroke-width="2" stroke-linecap="round" d="M32 28h.2m37 29h.1m55 20h.2m-37 66h.1M10 105h.2M160 4h.2"/>
+      <path stroke="#ffc591" stroke-linecap="round" d="M12 36h.1m81 29h.1m15-55h.2m-72 116h.1m113-26h.1"/>
+    </pattern>
+    <clipPath id="planet"><circle r="350"/></clipPath>
+    <g id="cup">
+      <ellipse cy="4" rx="71" ry="15" fill="#362132" opacity=".64"/>
+      <ellipse cy="1" rx="65" ry="11" fill="#f4c18c"/>
+      <ellipse cy="2" rx="61" ry="8" fill="#915647"/>
+      <path stroke="url(#china)" stroke-width="9" d="M37-43C76-56 66-19 31-17"/>
+      <path fill="url(#china)" d="M-43-51Q-42-20-28-2Q-6 5 28-2Q42-16 43-51Z"/>
+      <ellipse cy="-51" rx="43" ry="8" fill="#ffe7b5"/>
+      <ellipse cy="-51" rx="38" ry="6" fill="#633633"/>
+      <ellipse cy="-50" rx="33" ry="4" fill="#301d2a"/>
+      <path d="M-8-66c-22-41 33-22 10-74m7 74c-3-24 17-21 9-50" stroke="#fff6e6" stroke-opacity=".52" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H700V510H0z"/>
+  <path fill="url(#stars)" d="M0 0H700V360H0z"/>
+  <g transform="translate(355 493) rotate(-16)" clip-path="url(#planet)">
+    <circle r="350" fill="url(#cloud)"/>
+    <path fill="#ebdfb7" opacity=".5" d="M-330-315Q-40-328 260-309Q8-319-330-296ZM-340-268Q-200-292-118-275T140-276T380-263Q70-225-340-259"/>
+    <path stroke="#80c5be" stroke-width="11" opacity=".5" d="M-330-220Q-150-185-30-218T320-193M-310-240Q-200-220 310-236"/>
+    <path stroke="#1e5260" stroke-width="4" d="M-330-247Q-230-231 340-250M-316-179Q-37-221 326-180"/>
+  </g>
+  <g transform="rotate(18 320 160)" stroke="#ffe4b5" stroke-opacity=".72">
+    <path stroke-width="13" d="M-50 70Q320 154 780 148"/><path stroke-width="4" d="M-50 57Q350 139 780 135"/>
+    <path d="M-50 40Q320 120 780 116M-50 98Q320 182 780 181"/>
+    <path stroke-width="10" stroke-opacity=".32" d="M-50 86Q320 172 780 165"/>
+  </g>
+  <path stroke="#091a26" stroke-width="34" d="M102-20 63 297Q63 328 111 328H589Q632 328 627 292L598-20"/>
+  <path stroke="#d89d64" stroke-width="3" d="M125-20 85 287Q85 302 114 302H582Q609 302 605 282L577-20"/>
+  <path fill="#162533" d="M0 304H700V464H0z"/>
+  <path stroke="#ffb872" stroke-width="5" d="M0 326H700"/>
+  <path fill="#352b31" d="M0 360H700V510H0z"/>
+  <path fill="url(#wood)" d="M112 368H588L745 510H-45z"/>
+  <path stroke="#edb170" stroke-opacity=".32" d="M254 368 186 510M455 368 519 510M351 368V510"/>
+  <g fill="#0f3337">
+    <path d="M84 365Q-24 298 16 159Q101 237 84 365M82 358Q68 200 182 211Q176 307 82 358"/>
+    <path fill="#356154" d="M84 343Q30 171 101 99Q133 159 84 343M94 342Q139 250 216 278Q182 332 94 342"/>
+  </g>
+  <path fill="#1a2330" d="M5 333H160L129 448H36z"/>
+  <path fill="#d18e5c" d="M4 333H161V342H4z"/>
+  <use xlink:href="#cup" transform="translate(464 399) scale(-.83 .83)"/>
+  <use xlink:href="#cup" transform="translate(256 447) scale(1.12)"/>
+</svg>

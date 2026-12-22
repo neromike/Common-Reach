@@ -3,12 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   timeout: 90000,
-  webServer: process.env.SITE_URL
-    ? undefined
-    : {
-        command: "npm run preview -- --host 127.0.0.1 --strictPort",
-        url: "http://127.0.0.1:4173",
-      },
+  globalSetup: process.env.SITE_URL ? undefined : "./tests/preview.ts",
   use: {
     baseURL: process.env.SITE_URL || "http://127.0.0.1:4173",
     launchOptions: {

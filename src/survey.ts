@@ -1,4 +1,4 @@
-import "./style.css";
+import "./survey.css";
 import { createScene, worlds } from "./scene";
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;

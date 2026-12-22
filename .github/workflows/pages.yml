@@ -1,4 +1,4 @@
-name: Build and deploy orbital survey
+name: Build and deploy Common Reach
 on:
   push:
     branches: [main]

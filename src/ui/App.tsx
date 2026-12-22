@@ -1,0 +1,137 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Snapshot } from "../session";
+import { prepareOffline } from "../session/offline";
+import { Bridge } from "./Bridge";
+import { Icon } from "./Icon";
+import { GameProvider, deckOf, decks, deckList, number, type Page } from "./navigation";
+import { useCampaign } from "./useCampaign";
+import { Science } from "./Science";
+import { Engineering } from "./Engineering";
+import { Terminal } from "./Terminal";
+import { Command } from "./Command";
+import { Pause, Sound } from "./Controls";
+
+function graphicsPreference() {
+  try { return localStorage.getItem("meridian.graphics") !== "off"; }
+  catch { return true; }
+}
+
+export function App() {
+  const session = useCampaign();
+  const { snapshot, error } = session;
+  if (!snapshot) return <div className="startup" role="status">
+    <img src="./meridian.svg" alt="" />{error || "Connecting to Meridian…"}
+    {error && <button onClick={() => location.reload()}>Reload</button>}
+  </div>;
+  return <Ship session={session} snapshot={snapshot} />;
+}
+
+function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; snapshot: Snapshot }) {
+  const { view } = snapshot;
+  const { commit, pending, hidden, error } = session;
+  const [graphics, setGraphics] = useState(graphicsPreference);
+  const [unavailable, setUnavailable] = useState(false);
+  const [page, go] = useState<Page>(graphics ? "bridge" : "briefing");
+  const [paused, pause] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [sound, setSound] = useState(false);
+  const pane = useRef<HTMLElement>(null);
+  const deck = deckOf(page);
+  const onBridge = page === "bridge";
+
+  useEffect(() => {
+    prepareOffline().then(setOffline).catch(() => setOffline(false));
+  }, []);
+  useEffect(() => {
+    if (pane.current) {
+      pane.current.scrollTop = 0;
+      if (!onBridge) pane.current.focus({ preventScroll: true });
+    }
+  }, [page, view.watch, view.outcome?.watch]);
+
+  const fallback = useCallback(() => {
+    setUnavailable(true);
+    setGraphics(false);
+    go(current => current === "bridge" ? "briefing" : current);
+  }, []);
+  function toggleGraphics() {
+    try { localStorage.setItem("meridian.graphics", graphics ? "off" : "on"); }
+    catch { /* Session-only preference when storage is unavailable. */ }
+    setGraphics(!graphics);
+    setUnavailable(false);
+    if (!graphics || onBridge) go(graphics ? "briefing" : "bridge");
+  }
+  function openSurvey() {
+    // Keep a temporary campaign alive if browser storage is disabled.
+    if (snapshot.savedAt === null) window.open("./survey.html", "_blank", "noopener");
+    else location.assign("./survey.html");
+  }
+
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || paused) return;
+      if (e.key === "Escape") {
+        if (onBridge || !graphics) pause(true);
+        else go("bridge");
+        return;
+      }
+      if (e.target instanceof HTMLElement && e.target.closest("textarea, input, select")) return;
+      const destination = deckList[Number(e.key) - 1];
+      if (destination && (graphics || destination !== "bridge")) {
+        go(Object.keys(decks[destination].tabs)[0] as Page);
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [onBridge, graphics, paused]);
+
+  return <GameProvider value={{ view, page, go, send: commit, pending, openSurvey }}>
+    <div className={onBridge ? "ship walking" : "ship working"}>
+      {graphics && <div hidden={!onBridge}>
+        <Bridge active={onBridge && !paused && !hidden} onUnavailable={fallback} />
+      </div>}
+      <header className="topbar">
+        <div className="brand"><img src="./meridian.svg" alt="" />Common Reach</div>
+        <div className="location">Meridian <i /> {decks[deck].label}</div>
+        <div className="ship-clock"><span>Watch {number(view.watch)}</span><Icon name="clock" />{view.time}</div>
+        <Sound enabled={sound} onChange={setSound} active={!paused && !hidden} />
+        <button className="pause" title="Pause and save" aria-label="Pause" onClick={() => pause(true)}>
+          <Icon name="pause" />
+        </button>
+      </header>
+      {(error || snapshot.warning || unavailable) && <div className="notice" role="alert">
+        {error || snapshot.warning || "WebGL 2 is unavailable. All stations work in terminal mode."}
+        {!snapshot.warning && <button aria-label="Dismiss" onClick={() => error ? session.dismiss() : setUnavailable(false)}><Icon name="close" /></button>}
+      </div>}
+      <main hidden={onBridge} ref={pane} tabIndex={-1} aria-label={decks[deck].label}>
+        <div className="workspace" key={view.watch}>
+          <div className="heading">
+            <h1><Icon name={deck} />{decks[deck].label}</h1>
+            <div className="tabs">
+              {Object.entries(decks[deck].tabs).length > 1 &&
+                Object.entries(decks[deck].tabs).map(([id, label]) =>
+                  <button key={id} aria-pressed={id === page} onClick={() => go(id as Page)}>
+                    {label}{id === "evidence" && <small>{view.evidence.length}</small>}
+                  </button>)}
+            </div>
+            {graphics && <button className="exit" onClick={() => go("bridge")} aria-label="Back to bridge" title="Back to bridge (Esc)"><Icon name="close" /></button>}
+          </div>
+          <div hidden={deck !== "science"}><Science /></div>
+          {deck === "engineering" && <Engineering />}
+          {deck === "terminal" && <Terminal />}
+          {deck === "command" && <Command />}
+        </div>
+      </main>
+      <nav className="dock" aria-label="Stations">
+        {deckList.map((key, i) => (key !== "bridge" || graphics) &&
+          <button key={key} aria-current={deck === key ? "page" : undefined}
+            title={decks[key].label + " (" + (i + 1) + ")"}
+            onClick={() => go(Object.keys(decks[key].tabs)[0] as Page)}>
+            <Icon name={key} /><span>{decks[key].label}</span>
+          </button>)}
+      </nav>
+      {paused && <Pause snapshot={snapshot} graphics={graphics} toggleGraphics={toggleGraphics}
+        error={error} offline={offline} resume={() => pause(false)} save={() => commit()} />}
+    </div>
+  </GameProvider>;
+}

@@ -1,0 +1,162 @@
+.bridge-view, .bridge-view canvas, .vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bridge-view { overflow: hidden; user-select: none; background: #071018; }
+.bridge-view canvas { cursor: grab; touch-action: none; }
+.bridge-view canvas:active { cursor: grabbing; }
+.vignette {
+  pointer-events: none;
+  background:
+    linear-gradient(#020912c9, transparent 19%, transparent 72%, #020712bd),
+    radial-gradient(ellipse 490px 245px at 6% 23%, #010711d1, transparent);
+}
+.walking .topbar, .assignment { text-shadow: 0 1px 6px #02060c; pointer-events: none; }
+.walking button { pointer-events: auto; }
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 4px 1px #10212f;
+  height: 4px;
+  width: 4px;
+  pointer-events: none;
+}
+.assignment {
+  position: absolute;
+  top: calc(var(--top) + 4vh);
+  left: var(--edge);
+  width: min(365px, 34vw);
+}
+.beacon {
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px #ffae6499;
+}
+.assignment h1 {
+  margin: 10px 0 6px;
+  font-size: clamp(1.4rem, 2.05vw, 2.25rem);
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.assignment p { font-size: .98rem; color: #dde6ed; text-wrap: balance; }
+.brief-link { color: var(--amber); font-size: .92rem; text-shadow: inherit; }
+.brief-link .icon { width: 17px; }
+.marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  flex-direction: column;
+  gap: 0;
+  color: white;
+  filter: drop-shadow(0 3px 10px #0007);
+}
+.marker span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  font-size: .9rem;
+  line-height: 1.3;
+  background: #07141eec;
+  border: 1px solid #a3dae476;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.marker .icon { color: var(--mint); width: 18px; height: 18px; }
+.marker i {
+  width: 1px;
+  height: 24px;
+  background: #befff2c4;
+  position: relative;
+}
+.marker i::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 7px;
+  height: 7px;
+  left: -3px;
+  border-radius: 50%;
+  background: #eaffff;
+  box-shadow: 0 0 0 4px #71ffea45, 0 0 10px #51ffe8;
+}
+.marker:hover span, .marker:focus-visible span { border-color: var(--mint); background: #16313a; }
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 24px;
+  border: 1px solid #ccdce580;
+  border-radius: 4px;
+  font: 400 .79rem var(--mono);
+  background: #02091270;
+}
+.marker:not(.near) kbd { display: none; }
+.walk-hint, .view-tools {
+  position: absolute;
+  display: flex;
+  bottom: 32px;
+  height: 46px;
+  align-items: center;
+}
+.walk-hint {
+  left: var(--edge);
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  gap: 8px;
+  color: #dfebf1;
+  font-size: .82rem;
+  pointer-events: none;
+  text-shadow: 0 1px 4px black;
+}
+.walk-hint span { display: flex; align-items: center; gap: 3px; }
+.walk-hint .icon, .walk-hint kbd:last-child { margin-right: 6px; }
+.view-tools { right: var(--edge); gap: 8px; }
+.view-tools button { border-radius: 50%; border: var(--border); background: #06111cbc; }
+.joystick {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--bottom) + 14px);
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: #07111f7a;
+  border: 1px solid #fff6;
+  touch-action: none;
+}
+.joystick div { width: 42px; height: 42px; background: #bfd9ff4a; border: 1px solid #fffb; border-radius: 50%; }
+@media (max-width: 1120px), (pointer: coarse) {
+  .walk-hint { display: none; }
+  .view-tools { bottom: calc(var(--bottom) + 14px); }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .joystick { display: flex; }
+  .marker.near kbd { display: none; }
+}
+@media (max-width: 720px) {
+  .assignment { width: min(290px, 83vw); top: calc(var(--top) + 12px); }
+  .assignment h1 { margin: 7px 0 4px; }
+  .assignment p { font-size: .86rem; }
+  .marker span { padding: 7px 11px; font-size: .79rem; }
+  .vignette { background: linear-gradient(#020912ed, #02091270 23%, transparent 45%, transparent 68%, #020712ca); }
+}
+@media (max-height: 540px) {
+  .assignment { top: var(--top); width: auto; }
+  .assignment p, .assignment .eyebrow { display: none; }
+  .assignment h1 { font-size: 1.1rem; margin: 4px 0 0; }
+  .walk-hint { display: none; }
+  .marker i { height: 10px; }
+  .joystick { width: 80px; height: 80px; }
+}
