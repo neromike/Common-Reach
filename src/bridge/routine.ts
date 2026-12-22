@@ -105,8 +105,24 @@ export function imaniRoutine() {
   let offset = 0, last = 0, waitUntil = 0;
   let pose = sampleImani(0);
   let car: SharedRide | undefined;
+  let ridingTogetherSince: number | undefined;
   return {
+    get destination(): Room {
+      if (car?.stop.rideTo) return car.stop.rideTo;
+      return pose.time >= table.leave && pose.time < berth.leave ? "quarters" : "lounge";
+    },
+    // Holding the door alone never takes the player to another deck.
+    // Give a newly boarded player time to make their own selection.
+    requestedDeck(aboard: boolean) {
+      if (!aboard || !car || car.destination || car.stop.rideTo === pose.room || !pose.inCabin) {
+        ridingTogetherSince = undefined;
+        return;
+      }
+      ridingTogetherSince ??= last;
+      if (last - Math.max(car.centeredAt, ridingTogetherSince) >= 1700) return car.stop.rideTo;
+    },
     ride(destination: Room) {
+      ridingTogetherSince = undefined;
       if (car) car.destination = destination;
       else if (pose.ride) {
         const stop = pose.ride;

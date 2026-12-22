@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { fullMessage, hotbar, outputDish, recipes } from "../bridge/inventory";
 import { activities, mealNames, rooms, roomList, type Activity, type Meal, type Room } from "../bridge/room";
 import { places, positions } from "../bridge/consoles";
 import { Icon, type IconName } from "./Icon";
@@ -18,12 +19,6 @@ export const activityIcons: Record<Activity, IconName> = {
   receiver: "engineering", manual: "notebook", scout: "operations",
   meal: "chat", observe: "survey", fabricator: "meal",
 };
-
-const mealDescriptions = {
-  toast: "Sourdough, orange marmalade and a little sea salt.",
-  fruit: "Sliced pears, green grapes and strawberries.",
-  tea: "A pot of black tea steeped with orange peel.",
-} as const;
 
 export function activityName(id: Activity, evening: boolean, complete: boolean) {
   if (id === "lights") return evening ? "Day lighting" : "Evening lighting";
@@ -61,6 +56,7 @@ function DeckList() {
           <button onClick={() => face("lift")}><Icon name="lift" />Turbolift</button>
           {location === "bridge" && <>
             {positions.map(id => <button key={id} onClick={() => face(id)}>{places[id]}</button>)}
+            <button onClick={() => face("chair")}><Icon name="seat" />Captain’s chair</button>
             <button onClick={() => face("computer")}><Icon name="computer" />Meridian</button>
           </>}
         </>}
@@ -77,19 +73,26 @@ function DeckList() {
 }
 
 function Replicator() {
-  const { travel, view } = useGame();
+  const { travel } = useGame();
+  const dish = outputDish(travel.items);
+  const full = hotbar(travel.items).every(Boolean);
+  if (dish) return <>
+    <h2>{dish.name}</h2>
+    <p>{dish.description}</p>
+    <p>{full ? fullMessage : "Collect this serving before ordering another."}</p>
+    <button className="primary" disabled={full} onClick={travel.collect}><Icon name="bag" />Pick up</button>
+  </>;
   return <>
-    <h2>Table for two</h2>
-    <p>Choose a serving for the window table. The galley runs on its own supply of ingredients.</p>
+    <h2>Choose a serving</h2>
+    <p>The chamber is empty. Select a dish, then collect it from the replicator.</p>
     <div className="deck-list">
       {(Object.keys(mealNames) as Meal[]).map(meal =>
-        <button key={meal} aria-pressed={travel.home.meal === meal} onClick={() => travel.serve(meal)}>
+        <button key={meal} onClick={() => travel.serve(meal)}>
           <Icon name={meal === "tea" ? "tea" : "meal"} />
-          <span className="deck-description"><strong>{mealNames[meal]}</strong><small>{mealDescriptions[meal]}</small></span>
-          {travel.home.meal === meal && <Icon name="check" />}
+          <span className="deck-description"><strong>{mealNames[meal]}</strong><small>{recipes[meal].description}</small></span>
+          <Icon name="arrow" />
         </button>)}
     </div>
-    <p>Changing the table setting takes no watch time.{!view.outcome && !view.lounge && " Join Imani at the crew table for breakfast."}</p>
   </>;
 }
 

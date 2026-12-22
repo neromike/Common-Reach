@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { invite } from "../src/bridge/conversation";
 import { angleDelta } from "../src/bridge/path";
 import { inCabin, lift, walk, walkArea } from "../src/bridge/locations";
 import { cabinDoorZ, hallHalfWidth, imaniDoorZ } from "../src/bridge/residential";
@@ -102,4 +103,28 @@ test("footprints hold through turns, alternate support and match across the loop
   expect(maxLift).toBeLessThan(0.119);
   expect(feet(imaniPeriod)).toEqual(feet(0));
   expect(imaniGait.bodyMotion(sampleImani(24500)).swing).toBeCloseTo(0);
+});
+
+
+test("an NPC can decline before movement is interrupted", () => {
+  expect(invite("imani", "quarters", false).accepted).toBe(true);
+  expect(invite("off-duty", "quarters", false).accepted).toBe(false);
+});
+
+test("Imani requests both directions only when a passenger is inside the same car", () => {
+  for (const [time, from, to] of [[9800, "quarters", "lounge"], [43200, "lounge", "quarters"]] as const) {
+    const routine = imaniRoutine();
+    routine.update(from, time, true);
+    expect(routine.requestedDeck(false)).toBeUndefined();
+    routine.update(from, time + 2200, true);
+    expect(routine.requestedDeck(false)).toBeUndefined();
+    expect(routine.requestedDeck(true)).toBeUndefined();
+    routine.update(from, time + 4000, true);
+    expect(routine.requestedDeck(true)).toBe(to);
+    routine.ride(to);
+    expect(routine.requestedDeck(true)).toBeUndefined();
+    routine.update(to, time + 5600, true);
+    expect(routine.requestedDeck(true)).toBeUndefined();
+    expect(routine.update(to, time + 8500, false).inCabin).toBe(false);
+  }
 });

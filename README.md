@@ -19,7 +19,8 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | Drag or arrow keys | Look around |
 | E or a nearby label | Use equipment within 2.3 metres or operate the turbolift |
 | Click or tap an object | Read a description while moving. Click once to sit or open a cabinet |
-| I or Inventory | See what you carry and what is within reach, including small objects and gauges |
+| 1–8 or tap a slot | Select a carried item to examine, use or drop it. Press the same number again to close its card |
+| Magnifier | List nearby objects, including small gauges and people within reach |
 | M or Decks | Check the deck plan or turn toward a landmark on the current deck |
 | F or the sliders beside a label | Assign an application to the nearby workstation |
 | B or Captain’s room | Face the automatic doors between the bridge and the captain’s room. Walk forward to cross |
@@ -35,23 +36,27 @@ Each of the four desks can open **Science**, **Engineering**, **Command**, **Tac
 
 ## Explore Meridian
 
-The turbolift connects the four decks. Press **L** to face it, walk inside, then press **E** or tap **Choose deck**. Select a destination or press **1–4** in the cabin panel. When the doors open, walk forward or choose **Step out**. The **Decks** guide turns you toward a landmark. You still need to walk there and steer around furnishings.
+The turbolift connects the four decks. Press **L** to face it and walk inside. Tap one of the four illuminated wall buttons or press **1–4** to choose a deck. Inside the car these keys control the lift. **E** opens an alternative list of destinations. When the doors open, walk forward or choose **Step out**. The **Decks** guide turns you toward a landmark. You still need to walk there and steer around furnishings.
 
 | Deck | Room | Things to do |
 | --- | --- | --- |
-| 01 | Bridge | Configure the four desks, talk to Meridian or open Tactical and Operations from the flight plot and systems board. |
+| 01 | Bridge | Sit in the captain’s chair just aft of the forward desks, configure the four workstations, talk to Meridian or open Tactical and Operations from the flight plot and systems board. |
 | 01A | Captain’s room | Walk through the starboard doors. Open Command at the desk or review reports in the library. |
 | 02 | Engineering workroom | Check the receiver’s latest trace, heat, power and clock source. Isolate the receiver, launch a scout or read the field manual. |
 | 03 | Crew quarters | Walk down the hall to **03A**. Your door opens automatically. Store items, change the bedside lighting, read messages and open your records. The other three doors are private. |
-| 04 | Observation lounge | Sit on the sofa, pick an orange, preview a dish in the wall replicator, join the crew at the table or look through the telescope. |
+| 04 | Observation lounge | Sit on the sofa, pick an orange, collect a dish from the wall replicator, join the crew at the table or look through the telescope. |
+
+The eight slots fill from left to right. Removing an item leaves its slot open. If all eight slots are full, drop or store something before picking up more. Items beyond eight in older saves remain accessible through the magnifier.
+
+The replicator makes one serving at a time. Choose a recipe and click the dish or **Pick up** to collect it. The empty chamber is then ready for another order. The crew table remains available for shared breakfast.
 
 Click a wardrobe or the dresser in your cabin. Choose **Store** beside a carried item or **Take** beside a stored one. Each cabinet shows just the items you put in it. Large items scale down to fit on display and return to full size when you drop them. Walk away to close it, or press **Esc**. You can keep looking and walking while reading item descriptions. Actions disappear when you leave reach.
 
 Click a chair to sit. Choose **Stand up** or start walking to get up again. Pressing forward moves you away from the cushion. If a table blocks the way, you stand beside it. Examine a planter’s small blue gauge to read its water level. You can pick fruit or take the whole tree, carry it in the lift and drop it where there is clear floor. Fixed equipment and decorative objects have descriptions. The actions offered depend on the object.
 
-Imani Vale walks between her cabin (03C) and the observation lounge. She slows into turns and pauses at the window and crew table. She can share the lift. Step clear of the doors if you want her to continue on her own.
+Imani Vale walks between her cabin (03C) and the observation lounge. She slows into turns and pauses at the window and crew table. Click Imani within reach to talk. She turns toward you and resumes her route when you end the conversation. If you board the lift together and leave the controls alone, she calls her deck and you ride along. You can choose first. Step clear of the doors to let her travel alone.
 
-The browser remembers carried and stored items, their condition and dropped locations, the last deck, cabin lighting and table setting. Reloading starts you at a clear viewpoint in that room. Walking, riding the lift and choosing food take no watch time. Breakfast with Imani takes the five minutes shown on the action.
+The browser remembers carried and stored items, their condition and dropped locations, the last deck, cabin lighting and an uncollected serving. Reloading starts you at a clear viewpoint in that room. Walking, riding the lift and choosing food take no watch time. Breakfast with Imani takes the five minutes shown on the action.
 
 If WebGL 2 is unavailable or you turn off first-person mode in Pause, the text interface keeps a station bar and keyboard shortcuts **2–6**. Its directory opens facilities without changing the saved first-person deck. The [orbital survey](survey.html) requires WebGL 2 and is available from the telescope, Terminal or a configured console.
 
@@ -90,9 +95,9 @@ Keep the domain independent of browser, UI and renderer code. Both navigation pa
 
 [orbit.ts](src/bridge/orbit.ts) places the rooms around one lift shaft. The bridge faces the bow, Engineering looks aft to port toward the sun, quarters look to starboard at the moon and the lounge faces slightly to port with side windows. Planet rotation and station motion use visual time independently of the watch clock. Reduced motion holds the outside view still.
 
-To make an object interactive, add a uniquely named `Prop` to its room plan. Define its local bounds and description. Optional `seat`, `action` and `item` fields provide seated camera yaw, an equipment action or a portable model. [objects.ts](src/bridge/objects.ts) handles picking, seating and geometry. [inventory.ts](src/bridge/inventory.ts) stores only changed items in `meridian.inventory`, separate from campaign data. [portable.ts](src/bridge/portable.ts) builds each movable model at a bottom-centred origin. Cabinet shelves and moving drawers reuse these models, keyed by container ID. The [replicator](src/bridge/replicator.ts) and the lounge table share dish models and update together.
+To make an object interactive, add a uniquely named `Prop` to its room plan. Define its local bounds and description. Optional `seat`, `action` and `item` fields provide seated camera yaw, an equipment action or a portable model. [objects.ts](src/bridge/objects.ts) handles picking, seating and geometry. [inventory.ts](src/bridge/inventory.ts) stores only changed items in `meridian.inventory`, separate from campaign data. [portable.ts](src/bridge/portable.ts) builds each movable model at a bottom-centred origin. Cabinet shelves and moving drawers reuse these models, keyed by container ID. The [replicator](src/bridge/replicator.ts) displays the single inventory entry in its chamber. [Hotbar.tsx](src/ui/Hotbar.tsx) renders carried items by slot number.
 
-[cabins.ts](src/bridge/cabins.ts) builds the hallway and [residential.ts](src/bridge/residential.ts) defines its access rules. [routine.ts](src/bridge/routine.ts) supplies a temporary 64-second itinerary and handles shared lift rides. [path.ts](src/bridge/path.ts) turns guide points into curves for movement and drop clearance. [gait.ts](src/bridge/gait.ts) samples them to place footsteps and anticipate turns. [crew.ts](src/bridge/crew.ts) poses the joints around the planted boots. A future goal selector can replace the route without changing the model or advancing the watch.
+[cabins.ts](src/bridge/cabins.ts) builds the hallway and [residential.ts](src/bridge/residential.ts) defines its access rules. [routine.ts](src/bridge/routine.ts) supplies a temporary 64-second itinerary and handles shared lift rides. [path.ts](src/bridge/path.ts) turns guide points into curves for movement and drop clearance. [gait.ts](src/bridge/gait.ts) samples them to place footsteps and anticipate turns. [crew.ts](src/bridge/crew.ts) poses the joints around the planted boots. The [conversation handler](src/bridge/conversation.ts) lets a crewmate accept or decline before their movement clock pauses. A future goal selector can replace the route without changing the model or advancing the watch.
 
 Start with [the simulation guide](docs/simulation.md) for the fictional instrument equations, how to add a case and what needs save compatibility work. It contains case spoilers.
 

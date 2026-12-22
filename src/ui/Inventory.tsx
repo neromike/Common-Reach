@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { createBridge, Station } from "../bridge";
-import { useLabels, type Action, type ObjectInfo } from "../bridge/inventory";
+import { useLabels, hotbar, fullMessage, type Action, type ObjectInfo } from "../bridge/inventory";
 import { activities } from "../bridge/room";
 import { applications, places, type Assignments, type Place } from "../bridge/consoles";
 import { useGame } from "./navigation";
@@ -27,9 +27,9 @@ function stationInfo(id: Station, assignments: Assignments) {
     lights: "A dimmable ring lamp. Its bedside control switches the whole cabin between day and evening light.",
     records: "A personal copy of the watch archive, synchronized with the captain’s library.",
     messages: "Your private terminal holds messages from the crew and the current assignment.",
-    meal: "The window table is set for two. There’s an open seat for the officer on watch.",
+    meal: "The window table seats two. There’s an open seat for the officer on watch.",
     observe: "A stabilized telescope tracks the ring plane of Caelus as Meridian moves.",
-    fabricator: "A recessed replicator draws from the ship’s supply of ingredients. Choose a setting for the crew table.",
+    fabricator: "A recessed replicator draws from the ship’s supply of ingredients. Choose a serving to make in the chamber.",
     computer: "Meridian’s voice is focused in this suspended core. The light pulses as the ship answers.",
     lift: "The turbolift turns inside its shaft to line up with the selected deck.",
     directory: "A directory of the four decks served by this turbolift.",
@@ -47,7 +47,7 @@ function contents(kit: Kit) {
 
 export function Inventory({ scene, selection, select, close, activate, assignments, changed }: {
   scene: Scene; selection: Selection; select(next: Selection): void; close(): void; activate(id: Station): void;
-  assignments: Assignments; changed(count: number): void;
+  assignments: Assignments; changed(): void;
 }) {
   const panel = useRef<HTMLElement>(null);
   const [feedback, setFeedback] = useState<{ target: Selection; text: string }>();
@@ -95,20 +95,27 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
     if (!prop) return;
     const result = scene.act(prop.id, action);
     const next = scene.kit();
-    changed(next.carried.length);
+    changed();
     if (!result) return close();
-    const target = [...next.carried, ...next.nearby].find(o => o.id === prop.id) ?? null;
+    const target = [...next.carried, ...next.nearby].find(o => o.id === prop.id) ?? prop;
     setFeedback({ target, text: result });
     select(target);
   }
 
   function transfer(o: ObjectInfo, storing: boolean) {
-    if (!container || !scene.transfer(o.id, container)) return;
-    changed(scene.kit().carried.length);
+    if (!container) return;
+    if (!storing && slots.every(Boolean)) {
+      setFeedback({ target: selection, text: fullMessage });
+      return;
+    }
+    if (!scene.transfer(o.id, container)) return;
+    changed();
     setFeedback({ target: selection, text: storing ? o.name + " stored." : o.name + " returned to your inventory." });
   }
+  const slots = hotbar(travel.items);
+  const overflow = kit.carried.filter(o => !slots.includes(o));
   const row = (o: ObjectInfo) => <button key={o.id} className="item-row" onClick={() => choose(o)}>
-    <Icon name={o.item ? "bag" : o.seat !== undefined ? "seat" : "inspect"} />
+    <Icon name={o.crew ? "chat" : o.item ? "bag" : o.seat !== undefined ? "seat" : "inspect"} />
     {o.name}<Icon name="arrow" />
   </button>;
   const storageList = (items: ObjectInfo[], storing: boolean) => <div className="item-list">
@@ -119,12 +126,12 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
   </div>;
 
   return <aside className={"inventory" + (obj && !container ? " item-popup" : "")}
-    ref={panel} aria-label={obj?.name ?? "Inventory"}>
+    ref={panel} aria-label={obj?.name ?? "Nearby objects"}>
     <div className="eyebrow">
-      {obj ? <button className="back" aria-label="Back to inventory" onClick={() => choose(null)}><Icon name="bag" /> Inventory</button> : "Personal effects"}
-      <button aria-label={container ? "Close storage" : "Close inventory"} onClick={close}><Icon name="close" /></button>
+      {obj ? <button className="back" aria-label="Back to nearby objects" onClick={() => choose(null)}><Icon name="inspect" /> Nearby</button> : "Within reach"}
+      <button aria-label={container ? "Close storage" : "Close details"} onClick={close}><Icon name="close" /></button>
     </div>
-    <h2 aria-live="polite">{obj?.name ?? "Inventory"}</h2>
+    <h2 aria-live="polite">{obj?.name ?? "Nearby objects"}</h2>
     {message && <p className="item-note" role="status">{message}</p>}
     {container ? <>
       <div className="eyebrow">Stored here</div>
@@ -132,7 +139,7 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
       <div className="eyebrow">Carrying</div>
       {storageList(kit.carried, true)}
     </> : obj ? <>
-      <p>{obj.description}</p>
+      {(reachable || !message) && <p>{obj.description}</p>}
       {reachable ? <div className="item-actions">
         {station && <button className="primary" onClick={() => activate(station)}>Use</button>}
         {prop?.action && <button className="primary" onClick={() => {
@@ -144,11 +151,13 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
           </button>
           <button onClick={() => act("use")}>Use · {useLabels[prop.item]}</button>
         </>}
-      </div> : <small>Out of reach</small>}
+      </div> : !message && <small>Out of reach</small>}
     </> : <>
-      <div className="item-list">{kit.carried.map(row)}</div>
-      {!kit.carried.length && <p>You’re carrying nothing. Walk up to an object and click it to examine or pick it up.</p>}
-      <div className="eyebrow">Within reach</div>
+      {!!overflow.length && <>
+        <div className="eyebrow">Carried beyond the eight slots</div>
+        <div className="item-list">{overflow.map(row)}</div>
+        <div className="eyebrow">Within reach</div>
+      </>}
       <div className="item-list">
         {kit.stations.map(id => <button className="item-row" key={id} onClick={() => choose(id)}>
           <Icon name="inspect" />{stationInfo(id, assignments).name}<Icon name="arrow" />

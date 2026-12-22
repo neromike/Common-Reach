@@ -20,8 +20,8 @@ test("walk, look and operate the nearest bridge console", async ({ page }) => {
   await expect(page.getByRole("main")).toBeHidden();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("e");
-  await expect(page.getByRole("complementary", { name: "Inventory" })).toBeVisible();
-  await button("Close inventory").click();
+  await expect(page.getByRole("complementary", { name: "Nearby objects" })).toBeVisible();
+  await button("Close details").click();
   const start = await port.getAttribute("style");
   await page.keyboard.press("ArrowRight");
   await expect(port).not.toHaveAttribute("style", start!);
@@ -109,8 +109,8 @@ test.describe("phone bridge", () => {
     await button("Deck directory").tap();
     await button("Turbolift").tap();
     await expect(button("Call lift")).toBeHidden();
-    await walkTo(page, button("Choose deck"), true);
-    await button("Choose deck").tap();
+    await walkTo(page, button("Crew quarters"), true);
+    await expect(button("Bridge")).toBeDisabled();
     await button("Crew quarters").tap();
     await expect(button("Step out")).toBeInViewport({ timeout: 15000 });
     await button("Step out").tap();

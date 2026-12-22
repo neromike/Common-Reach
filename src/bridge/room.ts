@@ -22,9 +22,9 @@ export type Activity = keyof typeof activities;
 
 export const mealNames = { toast: "Citrus toast", fruit: "Orchard bowl", tea: "Tea for two" };
 export type Meal = keyof typeof mealNames;
-export type Preferences = { evening: boolean; meal: Meal };
+export type Preferences = { evening: boolean };
 
-export type ItemKind = "tree" | "mug" | "book" | "orange" | "plant" | "tool";
+export type ItemKind = Meal | "tree" | "mug" | "book" | "orange" | "plant" | "tool";
 
 // Local-space interaction bounds, centered on the visible object. Seats
 // specify a camera yaw. Movable items are drawn independently of the deck.
@@ -41,6 +41,7 @@ export interface Prop {
   angle?: number;
   seat?: number;
   storage?: boolean;
+  crew?: boolean;
   item?: ItemKind;
   action?: Activity;
 }
@@ -66,6 +67,6 @@ export interface RoomPlan {
   solids: Solid[];
   update?(readouts: Readouts): void;
   animate?(time: number): void;
-  setMeal?(choice: Meal): void;
+  setMeal?(choice?: Meal): void;
   setLight?(evening: boolean): void;
 }

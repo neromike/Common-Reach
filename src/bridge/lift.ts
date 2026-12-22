@@ -77,8 +77,33 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
   m.box(aft, pearl, 0, -0.009, -d / 2, 2.85, 0.036, d - 0.26, 0.013);
   m.box(aft, slate, 0, 1.56, -d, 3.4, 3.2, 0.28);
   m.box(aft, cream, 0, 1.6, -d + 0.15, 2.22, 2.61, 0.14, 0.068);
-  m.box(aft, graphite, 0, 1.58, -d + 0.23, 1.25, 0.43, 0.135, 0.06);
-  const panel = decal(aft, sign("DECK SELECT"), 0, 1.58, -d + 0.301, 1.14, 0.19);
+  // Each illuminated key is a separate surface. Project the same faces
+  // for keyboard focus and touch targets when the player enters the car.
+  m.box(aft, graphite, 0, 1.65, -d + 0.232, 1.275, 1.175, 0.132, 0.064);
+  m.box(aft, 0x101e2b, 0, 1.65, -d + 0.291, 1.187, 1.089, 0.055, 0.027);
+  const buttons = roomList.map((deck, i) => {
+    const current = deck === id, y = 2.01 - 0.24 * i;
+    const label = texture(864, 152, c => {
+      c.fillStyle = current ? "#184143" : "#152c3c";
+      c.fillRect(0, 0, 864, 152);
+      c.fillStyle = current ? "#84ffe5" : "#ffc17a";
+      c.fillRect(0, 0, 9, 152);
+      c.font = "bold 74px monospace";
+      c.fillText(rooms[deck].deck, 42, 102);
+      c.fillStyle = "#628993";
+      c.fillRect(165, 31, 3, 90);
+      c.fillStyle = current ? "#a0ffe9" : "#f0faff";
+      c.font = "bold 52px sans-serif";
+      c.fillText(rooms[deck].name, 200, 94, 543);
+      c.beginPath(); c.arc(793, 76, 19, 0, Math.PI * 2);
+      c.strokeStyle = current ? "#91ffe0" : "#89acbd";
+      c.lineWidth = 5; c.stroke();
+      if (current) { c.beginPath(); c.arc(793, 76, 10, 0, Math.PI * 2); c.fill(); }
+    });
+    m.box(aft, current ? cyan : slate, 0, y, -d + 0.332, 1.117, 0.218, 0.057, 0.025);
+    const surface = decal(aft, label, 0, y, -d + 0.362, 1.082, 0.19);
+    return { deck, surface };
+  });
   m.box(aft, graphite, 0, 3.17, -d / 2, 3.4, 0.29, d);
   for (let i = -1; i <= 1; i++) m.strip(aft, light, i * 0.85, 3.01, -d / 2, 0.6, 0.06, 2.39);
 
@@ -86,7 +111,7 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
   let called = false, traveling = false, transit = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   return {
-    panel, board,
+    buttons, board,
     call() { called = true; },
     ride(position: T.Vector3) {
       if (!inCabin(position)) return;

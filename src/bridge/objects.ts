@@ -1,9 +1,9 @@
 import * as T from "three";
 import { inCabin, standFromSeat, walkArea } from "./locations";
-import { distanceTo, findDrop, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
+import { carry, fullMessage, outputDish, distanceTo, findDrop, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
 import { portable } from "./portable";
 import type { buildRoom } from "./deck";
-import type { Prop } from "./room";
+import type { Meal, Prop } from "./room";
 
 export type Kit = { carried: ObjectInfo[]; nearby: ObjectInfo[]; stored: ObjectInfo[] };
 
@@ -42,6 +42,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
     dispose(group);
     group.clear();
     objects = placed(inventory, room.id, room.plan.objects ?? []);
+    room.plan.setMeal?.(outputDish(inventory)?.item as Meal | undefined);
     const solids = [...room.plan.solids];
     const meters: Prop[] = [];
     for (const o of objects) {
@@ -98,7 +99,9 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
 
   function nearby() {
     const p = camera.position;
-    return objects.concat(crew.nearby).filter(o => withinReach(p, o, room.id) && o.id !== seated?.seat.id)
+    const local = crew.nearby.filter(o => inCabin(o) === inCabin(p));
+    return objects.concat(local).filter(o => o.id !== seated?.seat.id &&
+      (o.crew && inCabin(p) ? distanceTo(p, o) <= 2.3 : withinReach(p, o, room.id)))
       .sort((a, b) => distanceTo(p, a) - distanceTo(p, b));
   }
 
@@ -111,6 +114,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
   }
 
   return {
+    rebuild,
     get seated() { return !!seated; },
     stand,
     kit(container?: string): Kit {
@@ -132,9 +136,11 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       return true;
     },
     pick(ray: T.Ray) {
-      return nearby().map(prop => ({ prop, distance: hit(ray, prop) }))
+      const hits = nearby().map(prop => ({ prop, distance: hit(ray, prop) }))
         .filter(o => o.distance !== undefined)
-        .sort((a, b) => a.distance! - b.distance!)[0]?.prop;
+        .sort((a, b) => a.distance! - b.distance!);
+      // The dish sits inside the machine’s larger interaction bounds.
+      return hits.find(h => inventory[h.prop.id]?.room === "replicator")?.prop ?? hits[0]?.prop;
     },
     act(id: string, action: Action): string | undefined {
       const carried = inventory[id]?.room === "carried";
@@ -143,7 +149,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       if (action === "sit" && o.seat !== undefined) {
         seated = { seat: o, origin: seated?.origin ?? camera.position.clone(), yaw: o.seat };
         camera.position.set(o.x, 1.17, o.z);
-        camera.rotation.set(o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
+        camera.rotation.set(o.id === "bridge-chair" ? -0.025 : o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
         return;
       }
       if (!o.item) return;
@@ -157,8 +163,11 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
         camera.rotation.set(-Math.atan2(1.65 - spot.y, Math.hypot(spot.x - camera.position.x, spot.z - camera.position.z)),
           Math.atan2(camera.position.x - spot.x, camera.position.z - spot.z), 0);
       } else if (action === "take" && !carried) {
-        inventory[o.id] = { prop: o, room: "carried" };
-      } else if (action === "use") message = useItem(inventory, o, room.id);
+        if (!carry(inventory, o)) return fullMessage;
+      } else if (action === "use") {
+        if (inventory[id]?.room === "replicator") return "Pick up the serving first.";
+        message = useItem(inventory, o, room.id);
+      }
       saveInventory(inventory);
       rebuild();
       return message;

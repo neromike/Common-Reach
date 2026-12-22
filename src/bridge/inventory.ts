@@ -1,18 +1,19 @@
 import { blocksCrewRoute } from "./routine";
 import { cabinDoorZ, canPlaceResidential } from "./residential";
 import { inCabin, inOffice, lift, office, podium, type Solid } from "./locations";
-import { rooms, roomList, type ItemKind, type Prop, type Room } from "./room";
+import { rooms, roomList, mealNames, type Meal, type ItemKind, type Prop, type Room } from "./room";
 
 const storage = "meridian.inventory";
 type Point = { x: number; z: number };
 export type ObjectInfo = Prop & { used?: boolean };
-type Entry = { prop: ObjectInfo; room: Room | "carried" | "consumed" | "stored"; container?: string };
+type Entry = { prop: ObjectInfo; room: Room | "carried" | "consumed" | "stored" | "replicator"; container?: string; slot?: number };
 export type Inventory = Record<string, Entry>;
 export type Action = "take" | "drop" | "use" | "sit";
 export const reach = 2.3;
 export const useLabels: Record<ItemKind, string> = {
   tree: "Pick an orange", mug: "Drink tea", plant: "Water", orange: "Eat orange",
   book: "Read", tool: "Scan surroundings",
+  toast: "Eat toast", fruit: "Eat fruit", tea: "Drink tea",
 };
 
 // Only items whose state has changed need a save entry. Unvisited rooms
@@ -26,7 +27,8 @@ export function decodeInventory(raw: string): Inventory {
     for (const entry of Object.values(entries) as Entry[]) {
       if (!entry) continue;
       const { room, prop, container } = entry;
-      if (room === "stored" ? typeof container !== "string" :
+      if (room === "replicator" ? !Object.hasOwn(mealNames, prop?.item ?? "") || !!outputDish(items) :
+        room === "stored" ? typeof container !== "string" :
         room !== "carried" && room !== "consumed" && !roomList.includes(room)) continue;
       if (!prop?.item || !Object.hasOwn(useLabels, prop.item) || typeof prop.id !== "string" ||
         !/^[a-z0-9-]+$/i.test(prop.id) || typeof prop.name !== "string" || typeof prop.description !== "string" ||
@@ -44,6 +46,7 @@ export function decodeInventory(raw: string): Inventory {
       items[prop.id] = entry;
     }
   } catch { /* Storage may be unavailable. Keep the session playable. */ }
+  assignSlots(items);
   return items;
 }
 
@@ -53,8 +56,63 @@ export function loadInventory(): Inventory {
 }
 
 export function saveInventory(items: Inventory) {
+  assignSlots(items);
   try { localStorage.setItem(storage, JSON.stringify({ version: 2, items })); }
   catch { /* Inventory remains in memory. */ }
+}
+
+// Preserve slot numbers as other items are used or put away. Older saves
+// can have more than eight items. Their extras remain accessible via Nearby.
+export const slotCount = 8;
+export function hotbar(items: Inventory) {
+  const slots = Array<ObjectInfo | undefined>(slotCount).fill(undefined);
+  const pending: Entry[] = [];
+  for (const entry of Object.values(items)) {
+    if (entry.room !== "carried") continue;
+    const n = entry.slot;
+    if (n !== undefined && Number.isInteger(n) && n >= 0 && n < slotCount && !slots[n]) slots[n] = entry.prop;
+    else pending.push(entry);
+  }
+  for (const entry of pending) {
+    const n = slots.indexOf(undefined);
+    if (n < 0) break;
+    slots[n] = entry.prop;
+  }
+  return slots;
+}
+
+function assignSlots(items: Inventory) {
+  hotbar(items).forEach((prop, i) => { if (prop) items[prop.id].slot = i; });
+}
+
+export const fullMessage = "All eight slots are full. Drop or store something first.";
+export function carry(items: Inventory, prop: ObjectInfo) {
+  const slot = hotbar(items).indexOf(undefined);
+  if (slot < 0) return false;
+  items[prop.id] = { prop, room: "carried", slot };
+  return true;
+}
+
+export const outputDish = (items: Inventory) => Object.values(items).find(o => o.room === "replicator")?.prop;
+
+export const recipes: Record<Meal, { description: string; height: number }> = {
+  toast: { description: "Warm sourdough with orange marmalade and a little sea salt.", height: 0.132 },
+  fruit: { description: "A chilled bowl of pear slices, green grapes and strawberries.", height: 0.218 },
+  tea: { description: "A pot of black tea steeped with orange peel.", height: 0.278 },
+};
+
+export function replicate(items: Inventory, meal: Meal) {
+  if (outputDish(items)) return false;
+  let index = 1;
+  while (items["serving-" + index]) index++;
+  const id = "serving-" + index;
+  const { height, description } = recipes[meal];
+  const prop: ObjectInfo = {
+    id, item: meal, name: mealNames[meal], description, width: 0.44, height, depth: 0.44,
+    x: 4.025, y: 1.157 + height / 2, z: 5.86, angle: -Math.PI / 2,
+  };
+  items[id] = { prop, room: "replicator" };
+  return true;
 }
 
 // Only items already carried or inside this exact container can move.
@@ -65,15 +123,14 @@ export function transferItem(items: Inventory, id: string, container: string) {
     return true;
   }
   if (entry?.room === "stored" && entry.container === container) {
-    items[id] = { prop: entry.prop, room: "carried" };
-    return true;
+    return carry(items, entry.prop);
   }
   return false;
 }
 
 export function placed(items: Inventory, deck: Room, defaults: Prop[]): ObjectInfo[] {
   return [...defaults.filter(p => !Object.hasOwn(items, p.id)),
-    ...Object.values(items).filter(entry => entry.room === deck).map(entry => entry.prop)];
+    ...Object.values(items).filter(entry => entry.room === deck || (deck === "lounge" && entry.room === "replicator")).map(entry => entry.prop)];
 }
 
 export function distanceTo(p: Point, o: Solid) {
@@ -132,22 +189,28 @@ export function useItem(items: Inventory, prop: ObjectInfo, deck: Room) {
       const fruit = { id: prop.id + "-fruit", name: "Fresh orange", item: "orange" as const,
         description: "A sweet, thin-skinned orange grown aboard Meridian. The stem still smells of blossom.",
         width: 0.14, height: 0.14, depth: 0.14, x: 0, y: 0, z: 0 };
-      items[fruit.id] = { room: "carried", prop: fruit };
-      items[prop.id] = { room, prop: { ...prop, used: true } };
+      if (!carry(items, fruit)) return fullMessage;
+      items[prop.id] = { ...items[prop.id], room, prop: { ...prop, used: true } };
       return "You twist the ripe orange off its stem and put it in your inventory.";
     }
+    case "toast":
+    case "tea":
+    case "fruit":
+      delete items[prop.id];
+      return { toast: "You finish the toast. The marmalade has a bitter edge.",
+        fruit: "You finish the bowl of chilled fruit.", tea: "You drink the tea. A hint of orange lingers." }[prop.item];
     case "orange":
       items[prop.id] = { room: "consumed", prop };
       return "The orange is sharp and sweet. A trace of citrus oil lingers on your hands.";
     case "mug":
       if (prop.used) return "The mug is empty.";
-      items[prop.id] = { room, prop: { ...prop, used: true, description: "An empty ceramic mug. It still smells faintly of tea." } };
+      items[prop.id] = { ...items[prop.id], room, prop: { ...prop, used: true, description: "An empty ceramic mug. It still smells faintly of tea." } };
       return "You finish the warm tea.";
     case "plant":
-      items[prop.id] = { room, prop: { ...prop, used: true, description: "Drops of water cling to the succulent’s waxy leaves. The soil is damp." } };
+      items[prop.id] = { ...items[prop.id], room, prop: { ...prop, used: true, description: "Drops of water cling to the succulent’s waxy leaves. The soil is damp." } };
       return prop.used ? "The soil is still damp." : "You press the watering bulb until the roots darken.";
     case "tool":
-      items[prop.id] = { room, prop: { ...prop, used: true } };
+      items[prop.id] = { ...items[prop.id], room, prop: { ...prop, used: true } };
       return name + " · " + ({
         bridge: "Glass vibration matches the steady hum of the attitude thrusters.",
         workroom: "The strongest field is at the shielded receiver coils.",

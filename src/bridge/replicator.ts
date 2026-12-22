@@ -6,7 +6,7 @@ import { mealNames, type Meal } from "./room";
 const ink = 0x0b1724, alloy = 0x324b61, gold = 0xd8a360;
 const tau = 2 * Math.PI;
 
-function readout(name: string) {
+function readout(name?: string) {
   return texture(1280, 240, c => {
     const panel = c.createLinearGradient(0, 0, 1280, 240);
     panel.addColorStop(0, "#103747");
@@ -31,13 +31,13 @@ function readout(name: string) {
     c.fillText("G A L L E Y    /    0 4", 280, 71);
     c.fillStyle = "#fff8e8";
     c.font = "bold 78px sans-serif";
-    c.fillText(name, 274, 166, 580);
+    c.fillText(name ?? "Replicator", 274, 166, 580);
     c.fillStyle = "#6297a8";
     c.fillRect(922, 48, 2, 144);
     c.fillStyle = "#ffc577";
     c.font = "bold 39px monospace";
-    c.fillText("READY", 1000, 102);
-    c.fillStyle = "#92ffed";
+    c.fillText(name ? "READY" : "IDLE", 1000, 102);
+    c.fillStyle = name ? "#92ffed" : "#366374";
     for (let i = 0; i < 13; i++) c.fillRect(1002 + i * 16, 135, 10, 27);
   });
 }
@@ -60,7 +60,7 @@ function emitter(m: Model, bay: T.Group, y: number, side: number) {
 
 // A wall-mounted fabrication chamber. Keep only the light field and current
 // serving separate from the static housing so the latter can be batched.
-export function replicator(m: Model, bay: T.Group, serving: (meal: Meal) => T.Group) {
+export function replicator(m: Model, bay: T.Group) {
   m.pool(bay, 0, 0.81, 0, 0.016, -0.34, 4.51, 1.91).rotation.x = -Math.PI / 2;
   m.box(bay, graphite, 0, 1.494, -0.393, 2.245, 2.774, 0.331, 0.155);
   m.box(bay, ink, 0, 1.48, -0.268, 2.062, 2.567, 0.18, 0.084);
@@ -105,7 +105,6 @@ export function replicator(m: Model, bay: T.Group, serving: (meal: Meal) => T.Gr
   }
   emitter(m, bay, 1.102, 1);
   emitter(m, bay, 2.067, -1);
-  m.part(bay, pearl, 0, 1.171, 0.135, new T.CylinderGeometry(0.217, 0.171, 0.028, 48));
   const lamp = new T.PointLight(0xfff1d6, 0.98, 1.7);
   lamp.position.set(0, 1.838, 0.451);
   bay.add(lamp);
@@ -134,16 +133,15 @@ export function replicator(m: Model, bay: T.Group, serving: (meal: Meal) => T.Gr
   scan.position.set(0, 1.64, 0.135);
   bay.add(scan);
 
-  const settings = (Object.keys(mealNames) as Meal[]).map(meal => {
-    const course = serving(meal);
-    course.position.set(0, 1.185, 0.135);
-    bay.add(course);
-    const screen = decal(bay, readout(mealNames[meal]), 0, 2.335, 0.446, 1.599, 0.3);
-    return { meal, course, screen };
+  const screens = [undefined, ...Object.keys(mealNames) as Meal[]].map(meal => {
+    const screen = decal(bay, readout(meal && mealNames[meal]), 0, 2.335, 0.446, 1.599, 0.3);
+    return { meal, screen };
   });
   return {
-    setMeal(choice: Meal) {
-      for (const { meal, course, screen } of settings) course.visible = screen.visible = meal === choice;
+    setMeal(choice?: Meal) {
+      for (const { meal, screen } of screens) screen.visible = meal === choice;
+      scan.visible = !!choice;
+      field.material.opacity = choice ? 1 : 0.24;
     },
     animate(time: number) {
       field.rotation.y = time * 0.00018;

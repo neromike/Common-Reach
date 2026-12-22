@@ -90,6 +90,44 @@ function chair(m: Model, seat: T.Group, executive: boolean) {
   }
 }
 
+// The bridge uses the same upholstered seat as the study, on a wider
+// command pedestal with twin control pads and a rank insignia on the back.
+export function commandChair(m: Model): Prop {
+  const seat = group(m.root, 1.63, 0, 5.48);
+  const yaw = 0.194;
+  seat.rotation.y = yaw + Math.PI;
+  chair(m, seat, true);
+  m.part(seat, graphite, 0, 0.042, 0, new T.CylinderGeometry(0.478, 0.541, 0.084, 48));
+  m.part(seat, gold, 0, 0.086, 0, new T.CylinderGeometry(0.448, 0.472, 0.022, 48));
+  m.part(seat, slate, 0, 0.194, 0, new T.CylinderGeometry(0.197, 0.412, 0.204, 40));
+  m.part(seat, cyan, 0, 0.297, 0, new T.CylinderGeometry(0.193, 0.195, 0.009, 40), true);
+  const back = group(seat, 0, 0.479, -0.31);
+  back.rotation.x = -0.153;
+  m.box(back, ink, 0, 0.596, -0.143, 0.708, 0.882, 0.123, 0.06);
+  m.box(back, gold, 0, 0.129, -0.147, 0.477, 0.021, 0.03);
+  m.part(back, gold, 0, 0.727, -0.209, new T.TorusGeometry(0.102, 0.011, 8, 32));
+  m.strip(back, cyan, 0, 0.727, -0.219, 0.323, 0.013, 0.014).rotation.z = -0.44;
+  for (const s of [-1, 1]) {
+    m.box(back, blue, s * 0.296, 0.49, 0.124, 0.148, 0.642, 0.156, 0.071);
+    m.box(seat, ivory, s * 0.467, 0.633, 0.054, 0.193, 0.418, 0.746, 0.075);
+    m.box(seat, ink, s * 0.442, 0.81, -0.074, 0.239, 0.086, 0.535, 0.042);
+    m.box(seat, gold, s * 0.57, 0.674, 0.076, 0.012, 0.022, 0.541);
+    const pad = group(seat, s * 0.465, 0.861, 0.332);
+    pad.rotation.x = -0.187;
+    m.box(pad, graphite, 0, 0, 0, 0.237, 0.089, 0.366, 0.042);
+    m.box(pad, teal, 0, 0.045, 0.021, 0.188, 0.008, 0.177);
+    for (let j = -2; j <= 2; j++) {
+      m.strip(pad, j === 1 ? amber : cyan, 0, 0.05, 0.019 + j * 0.03, 0.082 + 0.03 * Math.cos(j * s + 1), 0.004, 0.011);
+    }
+    for (let j = -1; j <= 1; j++) {
+      m.part(pad, j ? silver : amber, 0.059 * j, 0.052, -0.113, new T.CylinderGeometry(0.019, 0.022, 0.015, 16), !j);
+    }
+  }
+  return { id: "bridge-chair", name: "Captain’s chair", seat: yaw, angle: yaw,
+    description: "A high-backed command seat with a clear view of the forward consoles. The two armrests carry matching control pads.",
+    x: seat.position.x, y: 0.812, z: seat.position.z, width: 1.18, height: 1.624, depth: 1.196 };
+}
+
 function briefingDesk(m: Model, desk: T.Group) {
   medallion(m, desk);
   m.pool(desk, 0, 1, 0, 0.014, 0, 4.35, 2.73).rotation.x = -halfPi;
@@ -329,8 +367,6 @@ export function captain(m: Model): RoomPlan {
       x: guest.position.x, y: 0.61, z: guest.position.z, width: 0.93, height: 1.22, depth: 0.962, angle: guest.rotation.y, seat: guest.rotation.y + Math.PI },
     { id: "captain-notes", name: "Writing pad", description: "A brass stylus rests across the page. Under the top sheet, you can feel the impression of a sketched orbit.",
       x: desk.position.x + 0.977, y: 0.981, z: desk.position.z - 0.094, width: 0.338, height: 0.08, depth: 0.452, angle: -0.239 },
-    { id: "captain-mug", item: "mug", name: "Captain’s mug", description: "The narrow gold band has worn thin where a thumb rests against the glaze.",
-      x: desk.position.x - 1.016, y: 1.02, z: desk.position.z - 0.118, width: 0.18, height: 0.16, depth: 0.15, angle: Math.PI },
     { id: "captain-compass", name: "Compass rug", description: "The long point of this compass rose lines up with the desk. There are ninety-six gold and blue stitches around the rim.",
       x: desk.position.x, y: 0.005, z: desk.position.z, width: 3.64, height: 0.01, depth: 4.13 },
   );
@@ -366,8 +402,6 @@ export function captain(m: Model): RoomPlan {
       x: -2.508, y: 0.299, z: -4.142, width: 0.474, height: 0.598, depth: 0.641 },
     { id: "captain-atlas", item: "book", name: "Field atlas", description: "A paper atlas of the Reach. Someone has marked the long return legs in pencil.",
       x: -2.58, y: 0.618, z: -4.102, width: 0.21, height: 0.04, depth: 0.28, angle: halfPi },
-    { id: "captain-cup", item: "mug", name: "Visitor’s mug", description: "A small ceramic mug from the lounge. There’s a tiny maker’s mark under the handle.",
-      x: -2.337, y: 0.678, z: -4.177, width: 0.18, height: 0.16, depth: 0.15 },
     { id: "captain-tree", item: "tree", name: "Orange tree", description: "A dwarf citrus tree with glossy leaves and thin-skinned fruit. The reservoir feeds the roots through a mat of fine fibers.",
       x: -3.109, y: 1.3, z: -7.748, width: 1.6, height: 2.6, depth: 0.8, angle: 0.342 },
     { id: "captain-door-tree", item: "tree", name: "Orange tree", description: "A little tree with a curved trunk and clusters of white buds. Its waxy leaves smell faintly of citrus.",

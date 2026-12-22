@@ -294,8 +294,6 @@ function desk(m: Model, objects: Prop[]) {
       ...onDesk(0, 0), y: 0.431, width: 2.69, height: 0.862, depth: 1.063 },
     { id: "quarters-chair", seat: d.rotation.y, angle: chair.rotation.y, name: "Desk chair", description: "The chair turns on a single post. The blue light on the back makes it easy to find in low light.",
       x: chair.position.x, y: 0.62, z: chair.position.z, width: 0.81, height: 1.24, depth: 0.854 },
-    { id: "quarters-mug", item: "mug", name: "Tea mug", description: "The glaze is still warm. You can smell citrus peel in the tea.",
-      ...onDesk(0.757, 0.275), y: 0.942, width: 0.18, height: 0.16, depth: 0.15 },
     { id: "quarters-globe", name: "Desktop globe", description: "A silver hoop follows the tilted axis of a blue world. Its equator is a finer band of pale enamel.",
       ...onDesk(-0.957, -0.125), y: 1.135, width: 0.446, height: 0.547, depth: 0.367 },
     { id: "quarters-postcard", name: "Postcard from home", description: "The same mountains as the print above the bed, a few hours later. The last sunlight has left the water.",

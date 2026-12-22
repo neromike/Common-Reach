@@ -1,8 +1,8 @@
 import * as T from "three";
 import { decal, group, Model, texture } from "./model";
-import { carpet, cream, cyan, graphite, ivory, pearl, silver, slate, teal } from "./finishes";
+import { carpet, cream, cyan, graphite, ivory, silver, slate, teal } from "./finishes";
 import { replicator } from "./replicator";
-import { mealNames, type Meal, type Prop, type RoomPlan } from "./room";
+import type { Prop, RoomPlan } from "./room";
 
 const ocean = 0x28776f, fig = 0x533650, ember = 0xc75240, plum = 0x33273d;
 const saffron = 0xe7a557, coral = 0xee8457, brass = 0xe2a45d, light = 0xffd89c;
@@ -120,55 +120,13 @@ function pendant(m: Model, parent: T.Group, x: number, height: number, z: number
   }
 }
 
-// Use the same dish for the table setting and the replicator sample.
-function serving(meal: Meal, preview = false) {
-  const m = new Model();
-  for (const side of preview ? [0] : [-1, 1]) {
-    const dish = group(m.root, 0, preview ? 0 : 0.024, side * 0.354);
-    dish.rotation.y = side < 0 ? Math.PI : 0;
-    if (meal === "toast") {
-      for (let i = 0; i < 2; i++) {
-        const slice = group(dish, i * 0.081 - 0.04, i * 0.036, 0);
-        slice.rotation.y = i ? -0.22 : 0.31;
-        m.box(slice, 0xb55c29, 0, 0.018, 0, 0.165, 0.036, 0.2, 0.017);
-        m.box(slice, 0xffbc5c, 0, 0.036, 0, 0.142, 0.006, 0.173);
-      }
-      m.box(dish, 0xffeb93, 0.043, 0.081, 0, 0.063, 0.02, 0.054, 0.009);
-    } else if (meal === "fruit") {
-      m.part(dish, teal, 0, 0.039, 0, new T.CylinderGeometry(0.155, 0.091, 0.078, 24));
-      for (let i = 0; i < 7; i++) {
-        const a = i * Math.PI / 3, r = i ? 0.092 : 0;
-        m.part(dish, [0xdc4038, 0xddeb8f, 0x96bf48][i % 3], r * Math.cos(a), i ? 0.089 : 0.13,
-          r * Math.sin(a), new T.SphereGeometry(0.049, 9, 6));
-      }
-    } else {
-      dish.rotation.y += preview ? -0.18 : 1.02;
-      m.part(dish, teal, 0, 0.101, 0, new T.SphereGeometry(0.119, 18, 12)).scale.y = 0.88;
-      m.part(dish, silver, 0, 0.202, 0, new T.CylinderGeometry(0.04, 0.084, 0.039, 20));
-      m.part(dish, graphite, 0, 0.222, 0, new T.SphereGeometry(0.021, 10, 7));
-      m.part(dish, teal, 0.131, 0.122, 0, new T.TorusGeometry(0.062, 0.014, 6, 18));
-      m.part(dish, teal, -0.122, 0.136, 0, new T.CylinderGeometry(0.023, 0.047, 0.171, 12)).rotation.z = 0.84;
-    }
-  }
-  return m.bake();
-}
-
-function breakfast(m: Model, table: T.Group) {
+function crewTable(m: Model, table: T.Group) {
   m.pool(table, 0, 1, 0, 0.014, 0, 2.9, 2.9).rotation.x = -halfPi;
   m.part(table, graphite, 0, 0.385, 0, new T.CylinderGeometry(0.131, 0.343, 0.77, 24));
   m.part(table, silver, 0, 0.073, 0, new T.CylinderGeometry(0.33, 0.34, 0.041, 24));
   m.part(table, brass, 0, 0.778, 0, new T.CylinderGeometry(0.763, 0.698, 0.084, 48));
   m.part(table, cream, 0, 0.832, 0, new T.CylinderGeometry(0.759, 0.765, 0.024, 48));
   const top = group(table, 0, 0.844, 0);
-  for (const side of [-1, 1]) {
-    const place = group(top, 0, 0, side * 0.354);
-    place.rotation.y = side === 1 ? 0 : Math.PI;
-    m.box(place, side === 1 ? coral : teal, 0, 0.002, 0, 0.749, 0.005, 0.489);
-    m.box(place, pearl, -0.277, 0.014, 0, 0.112, 0.018, 0.287);
-    m.box(place, silver, -0.277, 0.026, 0.025, 0.022, 0.009, 0.174);
-    m.part(place, silver, -0.277, 0.032, -0.075, new T.SphereGeometry(0.033, 10, 7)).scale.set(1, 0.3, 1.3);
-    m.part(place, cream, 0, 0.014, 0, new T.CylinderGeometry(0.202, 0.162, 0.02, 32));
-  }
   const vase = group(top, -0.47, 0, 0);
   m.part(vase, saffron, 0, 0.123, 0, new T.CylinderGeometry(0.063, 0.093, 0.246, 14));
   for (let i = -1; i <= 1; i++) {
@@ -176,13 +134,6 @@ function breakfast(m: Model, table: T.Group) {
     m.part(vase, i ? coral : cream, 0.083 * i, i ? 0.424 : 0.47, 0.026 * i,
       new T.SphereGeometry(0.057, 9, 7)).scale.y = 1.24;
   }
-  const courses = { toast: serving("toast"), fruit: serving("fruit"), tea: serving("tea") };
-  top.add(...Object.values(courses));
-  function setMeal(choice: Meal) {
-    for (const course of Object.values(courses)) course.visible = course === courses[choice];
-  }
-  setMeal("toast");
-  return setMeal;
 }
 
 function telescope(m: Model, base: T.Group) {
@@ -307,16 +258,13 @@ export function lounge(m: Model): RoomPlan {
     mark(parent, id + "-lamp", "Reading lamp", "Amber light spills through the fins. The lower shade keeps glare off the windows.",
       [x, y, z], [2 * radius, 1.38 * radius, 2 * radius]);
   }
-  function cup(parent: T.Group, id: string, name: string, description: string, center: Triple) {
-    mark(parent, id, name, description, center, [0.18, 0.16, 0.15], { item: "mug" });
-  }
   function citrus(id: string, x: number, z: number, angle: number, description: string) {
     const tree = group(m.root, x, 0, z);
     tree.rotation.y = angle;
     mark(tree, id, "Orange tree", description, [0, 1.3, 0], [1.6, 2.6, 0.8], { item: "tree" });
   }
   const table = place(m.root, -2.54, -0.68, 1.52, 1.52);
-  const showDish = breakfast(m, table);
+  crewTable(m, table);
   mark(table, "crew-table", "Crew table", "Two places by the glass. Imani likes to watch the edge of the moon cross the rings over breakfast.",
     [0, 0.422, 0], [1.52, 0.844, 1.52], { action: "meal" });
   mark(table, "flowers", "Citrus blossom vase", "Three stems, cut this morning. Close up, the petals smell faintly of orange peel.",
@@ -324,37 +272,17 @@ export function lounge(m: Model): RoomPlan {
   hang(table, "crew", 0, 2.354, 0, 0.466, 5.5);
   hang(table, "crew-left", -0.68, 2.89, -0.404, 0.232);
   hang(table, "crew-right", 0.641, 2.802, -0.35, 0.195);
-  const plates: Prop[] = [];
   for (const s of [-1, 1]) {
     const seat = place(table, 0, s * 1.034, 0.75, 0.79, s > 0 ? Math.PI : 0);
     chair(m, seat, s > 0 ? ember : ocean);
     mark(seat, s > 0 ? "crew-near" : "crew-far", "Crew chair", s > 0
       ? "The best seat for a long breakfast. The planet fills the window over your companion’s shoulder."
       : "From here you can see everyone coming off the lift.", [0, 0.55, 0], [0.75, 1.1, 0.79], { seat: s > 0 ? 0 : Math.PI });
-    plates.push(mark(table, s > 0 ? "plate-near" : "plate-far", "Breakfast", "A plate on the crew table.",
-      [0, 0.951, s * 0.354], [0.408, 0.214, 0.408], { action: "meal" }));
-    cup(table, s > 0 ? "mug" : "teacup", s > 0 ? "Breakfast mug" : "Tea mug",
-      s > 0 ? "A teal stripe rings the breakfast mug. The tea is still warm." : "The scent of black tea and citrus lingers at the rim.",
-      [s * 0.307, 0.929, s * 0.264]);
   }
-  mark(table, "orange", "Fresh orange", "A round, fragrant orange. The rind still carries a few drops from the misting cycle.",
-    [0.52, 0.914, 0], [0.14, 0.14, 0.14], { item: "orange" });
-  const unit = place(m.root, 4.16, 5.86, 2.25, 1.14, -halfPi);
-  const galley = replicator(m, unit, meal => serving(meal, true));
-  function setMeal(choice: Meal) {
-    showDish(choice);
-    galley.setMeal(choice);
-    const name = mealNames[choice];
-    const description = {
-      toast: "Sourdough with orange marmalade. A few grains of salt sparkle on the crust.",
-      fruit: "Chilled pear slices, grapes and strawberries.",
-      tea: "Steam from the pot smells of black tea and orange peel.",
-    }[choice];
-    for (const plate of plates) Object.assign(plate, { name, description });
-  }
-  setMeal("toast");
 
-  mark(unit, "fabricator", "Replicator", "A band of light sweeps over a sample serving. Choose a dish here to change what’s served at the crew table.",
+  const unit = place(m.root, 4.16, 5.86, 2.25, 1.14, -halfPi);
+  const galley = replicator(m, unit);
+  mark(unit, "fabricator", "Replicator", "The paired emitters make one serving at a time. Collect it here before ordering another.",
     [0, 1.426, 0], [2.247, 2.767, 1.137], { action: "fabricator" });
 
   const scope = place(m.root, 0, -2.29, 0.76, 0.89);
@@ -379,8 +307,6 @@ export function lounge(m: Model): RoomPlan {
   hang(low, "starboard-window", 0.481, 2.215, -0.456, 0.345, 4.24);
   mark(low, "book", "Field atlas", "A folded sheet marks a page of star charts. Someone has scribbled a marmalade recipe on the back.",
     [-0.604, 0.62, 0.012], [0.21, 0.04, 0.28], { item: "book" });
-  cup(low, "starboard-cup", "Ceramic mug", "A warm ceramic mug. Its base has a rubber ring to keep it from slipping.",
-    [0.595, 0.68, 0.057]);
 
   for (const side of [-1, 1]) {
     const day = side < 0;
@@ -399,7 +325,7 @@ export function lounge(m: Model): RoomPlan {
   citrus("aft-tree", -3.85, 7.873, halfPi, "Several clusters of small oranges hang from the lower branches.");
 
   return {
-    solids, objects, setMeal, animate: galley.animate,
+    solids, objects, ...galley,
     spots: [
       { id: "meal", x: table.position.x, y: 1.17, z: table.position.z },
       { id: "observe", x: scope.position.x, y: 1.55, z: scope.position.z },

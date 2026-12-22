@@ -8,12 +8,13 @@ import { fieldOfView, walk, walkSpeed, lift, podium, office, inOffice, inCabin, 
 import type { Place } from "./consoles";
 import { createCrew } from "./crew";
 import { cabinDoorZ } from "./residential";
-import { loadInventory, reach, sameArea, type Action, type ObjectInfo } from "./inventory";
+import { invite } from "./conversation";
+import { reach, type Inventory, sameArea, type Action, type ObjectInfo } from "./inventory";
 import { objectsOnDeck } from "./objects";
 import { createOrbit } from "./orbit";
 
 export type Station = Place | Activity | "computer" | "lift" | "select" | "exit" | "directory";
-export type Landmark = Station | "cabin" | "wardrobe" | "dresser";
+export type Landmark = Station | "chair" | "cabin" | "wardrobe" | "dresser";
 export type Marker = { id: Station; x: number; y: number; near: boolean; distance: number };
 
 const clamp = T.MathUtils.clamp;
@@ -29,7 +30,7 @@ function disposeMeshes(parent: T.Object3D) {
 }
 
 export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[], captain: boolean, seated: boolean, aimed?: ObjectInfo, inCabinRoom?: boolean) => void,
-  onUse: (id: Station | ObjectInfo) => void, initial: Room) {
+  onUse: (id: Station | ObjectInfo) => void, initial: Room, inventory: Inventory, onRide: (room: Room, passenger: string) => void) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
@@ -41,7 +42,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   let focused = false, speaking = false;
   const scene = new T.Scene();
   let room = buildRoom(initial);
-  const inventory = loadInventory();
+  let conversationView: T.Euler | undefined;
   const crew = createCrew();
   const boardedAt = performance.now();
   scene.add(crew.root);
@@ -93,7 +94,6 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       light.intensity = dining ? 4 : evening ? 2 : 8;
     }
     room.plan.setLight?.(evening);
-    room.plan.setMeal?.(preferences.meal);
   }
 
   // Swap the room behind closed doors. Only one deck owns GPU resources.
@@ -129,9 +129,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     // The whole cabin is the trigger. Keep the destination accessible even
     // when the rear panel is outside the field of view.
     if (inCabin(eye)) {
-      const id = Math.cos(camera.rotation.y) > 0.45 ? "exit" : "select";
-      if (id === "exit" && elevator.open < 0.9) return [];
-      return [{ id, x: canvas.clientWidth / 2, y: canvas.clientHeight * 0.7, near: true, distance: 0 }];
+      if (Math.cos(camera.rotation.y) <= 0.45 || elevator.open < 0.9) return [];
+      return [{ id: "exit", x: canvas.clientWidth / 2, y: canvas.clientHeight * 0.7, near: true, distance: 0 }];
     }
     const captionY = (id: Station, y: number) => id === "computer" ? y + 42 : y - 42;
     const distance = ({ position }: typeof targets[number]) => Math.hypot(position.x - eye.x, position.z - eye.z);
@@ -172,9 +171,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   function pick(e: PointerEvent): Station | ObjectInfo | undefined {
     ray.setFromCamera(new T.Vector2(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight), camera);
     const { elevator, anchors } = room;
-    if (inCabin(camera.position)) return ray.intersectObject(elevator.panel).length ? "select" : undefined;
     const prop = objects.pick(ray.ray);
-    if (prop) return prop;
+    if (prop || inCabin(camera.position)) return prop;
     const captain = inOffice(camera.position);
     if (!captain) {
       if (elevator.board && canUse("directory") && ray.intersectObject(elevator.board).length) return "directory";
@@ -196,10 +194,25 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
 
   const reticle = new T.Ray();
   function aimedAt() {
-    if (room.elevator.traveling || inCabin(camera.position)) return;
+    if (room.elevator.traveling || conversationView) return;
     reticle.origin.copy(camera.position);
     camera.getWorldDirection(reticle.direction);
     return objects.pick(reticle);
+  }
+
+  function liftKeys() {
+    if (!inCabin(camera.position) || room.elevator.traveling || conversationView) return [];
+    const width = canvas.clientWidth / 2, height = canvas.clientHeight / 2;
+    return room.elevator.buttons.flatMap(({ deck, surface }) => {
+      const center = surface.getWorldPosition(new T.Vector3()).project(camera);
+      if (Math.max(Math.abs(center.x), Math.abs(center.y), Math.abs(center.z)) > 1) return [];
+      const { width: w, height: h } = surface.geometry.parameters;
+      const left = surface.localToWorld(new T.Vector3(-w / 2, 0, 0)).project(camera);
+      const right = surface.localToWorld(new T.Vector3(w / 2, 0, 0)).project(camera);
+      const top = surface.localToWorld(new T.Vector3(0, h / 2, 0)).project(camera);
+      return [{ deck, x: (1 + center.x) * width, y: (1 - center.y) * height,
+        width: Math.abs(right.x - left.x) * width, height: 2 * Math.abs(top.y - center.y) * height }];
+    });
   }
 
   const held = new Set<string>();
@@ -248,6 +261,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     }
     const imani = crew.update(room.id, Math.max(0, time - boardedAt), reduced.matches, atDoor(camera.position));
     const local = imani.room === room.id ? imani : undefined;
+    const request = crew.requestedDeck(inCabin(camera.position) && !elevator.traveling && !conversationView);
+    if (request && request !== room.id && !destination) onRide(request, crew.root.name);
     const slidingCabin = room.plan.residence?.step(camera.position, elapsed, local);
     const liftState = elevator.step(camera.position, elapsed, local?.openLift);
     canvas.classList.toggle("riding", elevator.traveling);
@@ -334,7 +349,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   const events = new AbortController();
   const options = { signal: events.signal };
   window.addEventListener("keydown", (e) => {
-    if (!active || focused || room.elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
+    if (!active || focused || conversationView || room.elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
     if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable]")) return;
     e.preventDefault();
     held.add(e.code);
@@ -345,7 +360,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   window.addEventListener("blur", () => { stop(); requestFrame(); }, options);
   document.addEventListener("visibilitychange", () => document.hidden ? stop() : requestFrame(), options);
   canvas.addEventListener("pointerdown", (e) => {
-    if (!active || focused || room.elevator.traveling || drag || e.button !== 0) return;
+    if (!active || focused || conversationView || room.elevator.traveling || drag || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     canvas.style.cursor = "";
@@ -403,6 +418,31 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     },
     canUse,
     aimedAt,
+    liftKeys,
+    get aboard() { return inCabin(camera.position); },
+    refreshInventory() { objects.rebuild(); requestFrame(); },
+    talk(id: string) {
+      const member = objects.kit().nearby.find(o => o.crew && o.id === id);
+      if (!member || room.elevator.traveling) return;
+      const response = invite(member.id, crew.destination, inCabin(camera.position));
+      if (response.accepted) {
+        stop();
+        conversationView = camera.rotation.clone();
+        atSpawn = false;
+        crew.talkTo(camera.position);
+        const distance = Math.hypot(camera.position.x - member.x, camera.position.z - member.z);
+        camera.lookAt(member.x, 1.62 - distance * 0.145, member.z);
+        requestFrame();
+      }
+      return response;
+    },
+    endConversation() {
+      if (!conversationView) return;
+      crew.talkTo();
+      camera.rotation.copy(conversationView);
+      conversationView = undefined;
+      requestFrame();
+    },
     observeKit(callback: () => void) {
       onKitFrame = callback;
       return () => { onKitFrame = undefined; };
@@ -433,8 +473,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     face(target: Landmark) {
       if (target === "lift") return this.faceLift();
       if (room.elevator.traveling || inCabin(camera.position)) return;
-      const storage = target === "wardrobe" ? "quarters-locker" : target === "dresser" ? "quarters-dresser" : undefined;
-      let point = storage ? room.plan.objects?.find(o => o.id === storage) :
+      const furniture = target === "chair" ? "bridge-chair" : target === "wardrobe" ? "quarters-locker" :
+        target === "dresser" ? "quarters-dresser" : undefined;
+      let point = furniture ? room.plan.objects?.find(o => o.id === furniture) :
         target === "cabin" ? { x: 0, z: cabinDoorZ - 3 } : targets.find(t => t.id === target)?.position;
       if (!point) return;
       // Aim at the opening of the inner sliding door.
@@ -446,7 +487,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       const p = camera.position;
       const crossHall = !sameArea(room.id, p, point);
       if (crossHall) point = { x: 0, z: cabinDoorZ };
-      const pitch = crossHall || !storage ? -0.06 : target === "dresser" ? -0.39 : -0.24;
+      const pitch = crossHall || !furniture ? -0.06 : target === "dresser" ? -0.39 : -0.24;
       camera.rotation.set(pitch, Math.atan2(p.x - point.x, p.z - point.z), 0);
       requestFrame();
     },
@@ -490,7 +531,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       requestFrame();
     },
     move(x: number, forward: number) {
-      if (!active || focused || room.elevator.traveling) return;
+      if (!active || focused || conversationView || room.elevator.traveling) return;
       input.set(x, forward);
       requestFrame();
     },

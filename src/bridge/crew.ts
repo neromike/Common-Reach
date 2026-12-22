@@ -3,6 +3,7 @@ import { amber, cyan, graphite, ivory, pearl } from "./finishes";
 import type { ObjectInfo } from "./inventory";
 import { decal, group, Model, texture } from "./model";
 import type { Room } from "./room";
+import { angleDelta } from "./path";
 import { imaniGait, imaniRoutine } from "./routine";
 
 const { footfall, bodyMotion } = imaniGait;
@@ -221,16 +222,36 @@ export function createCrew() {
   const routine = imaniRoutine();
   const nearby: ObjectInfo[] = [];
   const imani: ObjectInfo = {
-    id: "imani", name: root.name, description: "Imani Vale, survey analyst. The gold ring on her jacket is the survey team's insignia.",
+    id: "imani", crew: true, name: root.name, description: "Imani Vale, survey analyst. The gold ring on her jacket is the survey team's insignia.",
     x: 0, y: 0.904, z: 0, width: 0.605, height: 1.815, depth: 0.475,
   };
+  let last = 0, paused = 0, blend = 0, facing = 0, talking = false;
   return {
     root, nearby,
+    get destination() { return routine.destination; },
+    talkTo(player?: T.Vector3) {
+      talking = !!player;
+      if (player) facing = Math.atan2(player.x - imani.x, player.z - imani.z);
+    },
+    requestedDeck(aboard: boolean) {
+      return !talking && !blend ? routine.requestedDeck(aboard) : undefined;
+    },
     ride(destination: Room) {
       if (root.visible) routine.ride(destination);
     },
     update(room: Room, timeMs: number, reduced = false, playerAtLift = false) {
-      const pose = routine.update(room, timeMs, playerAtLift);
+      // Pause only the actor's clock, including the lift request. Return
+      // to the exact same stride before continuing the routine.
+      const dt = Math.max(0, timeMs - last);
+      last = timeMs;
+      if (talking || blend > 0) paused += dt;
+      blend = reduced ? Number(talking) : T.MathUtils.clamp(blend + (talking ? dt : -dt) / 390, 0, 1);
+      const rest = blend * blend * (3 - 2 * blend);
+      const pose = routine.update(room, timeMs - paused, playerAtLift);
+      const walkingYaw = pose.yaw;
+      const turnToPlayer = angleDelta(walkingYaw, facing);
+      pose.yaw += turnToPlayer * rest;
+      pose.pace *= 1 - rest;
       root.visible = pose.room === room;
       if (!root.visible) {
         nearby.length = 0;
@@ -243,8 +264,23 @@ export function createCrew() {
       imani.angle = pose.yaw;
       nearby[0] = imani;
       const t = reduced ? 0 : timeMs * 0.001;
-      const { sway, swing, height, turn } = bodyMotion(pose);
-      const feet = limbs.map(limb => footfall(pose.time, limb.side));
+      const motion = bodyMotion({ ...pose, yaw: walkingYaw });
+      const sway = motion.sway * (1 - rest), swing = motion.swing * (1 - rest);
+      const turn = motion.turn * (1 - rest);
+      const height = T.MathUtils.lerp(motion.height, 0.923, rest);
+      const feet = limbs.map(({ side }) => {
+        const foot = footfall(pose.time, side);
+        if (!rest) return foot;
+        // Step into the listening stance one foot at a time.
+        const first = side === (turnToPlayer >= 0 ? 1 : -1);
+        const step = T.MathUtils.smoothstep(blend, first ? 0 : 0.5, first ? 0.5 : 1);
+        foot.x = T.MathUtils.lerp(foot.x, pose.x + side * 0.114 * Math.cos(facing), step);
+        foot.z = T.MathUtils.lerp(foot.z, pose.z - side * 0.114 * Math.sin(facing), step);
+        foot.y = T.MathUtils.lerp(foot.y, 0.086, step) + 0.04 * Math.sin(Math.PI * step) ** 2;
+        foot.yaw += angleDelta(foot.yaw, facing + side * 0.09) * step;
+        foot.pitch *= 1 - step;
+        return foot;
+      });
       hips.rotation.set(0, -swing * 0.095, 0.035 * sway);
       hips.position.set(0.031 * sway, height, 0);
       // Lower the pelvis just enough to reach both contacts during long steps.
@@ -257,7 +293,7 @@ export function createCrew() {
       }
       torso.rotation.set(0.048 * pose.pace, swing * 0.201 + 0.14 * turn, -0.063 * sway - 0.069 * turn * pose.pace);
       torso.scale.y = 1 + 0.004 * Math.sin(t * 2.4);
-      head.rotation.y = 0.38 * turn - swing * 0.091 + (1 - pose.pace) * Math.sin(t * 1.45) * 0.14;
+      head.rotation.y = 0.38 * turn - swing * 0.091 + (1 - pose.pace) * Math.sin(t * 1.45) * (0.14 - 0.11 * rest);
       head.rotation.x = -0.034 + Math.sin(t * 1.74) * 0.028 - 0.014 * sway * sway;
       head.rotation.z = 0.022 * sway;
       lids.scale.y = 1 - 0.935 * Math.max(0, 1 - Math.abs(t % 4.3 - 2.14) * 12);

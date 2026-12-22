@@ -59,7 +59,7 @@ export function answerComputer(view: View, input: string): Reply {
     return { text: "The captain’s room is to starboard on Deck 01. From the bridge entrance press B to face the doors and walk forward. The desk opens Command, and the archive holds our research library.", station: "directory" };
   }
   if (/\b(turbolift|lift|elevator|decks?|directory|ship map|find the lounge|get to the lounge|where( is|s) the lounge)\b/.test(q)) {
-    return { text: "Press L to face the turbolift. Walk inside and press E to choose a deck. The bridge is on Deck 01, engineering on 02, your quarters on 03 and the lounge on Deck 04. M opens the directory from anywhere.", station: "directory" };
+    return { text: "Press L to face the turbolift. Walk inside and tap a floor button or press 1–4. The bridge is on Deck 01, engineering on 02, your quarters on 03 and the lounge on Deck 04. M opens the directory from anywhere.", station: "directory" };
   }
   if (/\b(quarters|my room|cabin|bedroom|lighting|my messages)\b/.test(q)) {
     return { text: "Walk to the end of the hall on Deck 03. Your door opens automatically. You can store personal effects in either wardrobe or the dresser.", station: "directory" };

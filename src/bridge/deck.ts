@@ -4,7 +4,7 @@ import { decal, group, Model } from "./model";
 import { interior } from "./interior";
 import { cream, ivory, pearl, cyan, light, graphite, slate, teal } from "./finishes";
 import { officePassage } from "./doors";
-import { captain } from "./captain";
+import { captain, commandChair } from "./captain";
 import { statusBoards } from "./status";
 import { workroom } from "./workroom";
 import { quarters } from "./quarters";
@@ -73,7 +73,9 @@ function bridge(m: Model, aft: T.Group) {
   cabin.rotation.y = -Math.PI / 2;
   m.root.add(cabin);
   const starboard = ({ x, z }: { x: number; z: number }) => ({ x: office.x - z, z: office.z + x });
+  const seat = commandChair(m);
   const bridgeProps: Prop[] = [
+    seat,
     { id: "bridge-glass", name: "Forward viewport", description: "The armoured glass is a stack of clear ceramic layers. Beyond it Kepler Station drifts against the bright bands of Caelus.",
       x: 0, y: 2.32, z: -6.32, width: 15.8, height: 3.22, depth: 0.15 },
     { id: "bridge-port-glass", name: "Port viewport", description: "Between the window ribs you can see the pale border of a dust cloud. The system’s star is farther aft on this side.",
@@ -97,7 +99,7 @@ function bridge(m: Model, aft: T.Group) {
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
       seat: o.seat === undefined ? undefined : o.seat + cabin.rotation.y,
     }))],
-    solids: [...boards.solids, ...study.solids.map(o => ({
+    solids: [seat, ...boards.solids, ...study.solids.map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
     }))],
     spots: [...boards.spots, ...study.spots.map(o => ({ ...o, ...starboard(o) }))],

@@ -2,6 +2,7 @@ import * as T from "three";
 import { amber, cream, cyan, graphite, ivory, silver, slate, teal } from "./finishes";
 import { planting } from "./garden";
 import { decal, group, Model, texture } from "./model";
+import { serving } from "./serving";
 import type { ItemKind } from "./room";
 
 function mug(m: Model, empty: boolean) {
@@ -94,6 +95,7 @@ export function portable(item: ItemKind, used = false): T.Group {
       planting(m)(bed, 0, 0, 1, true, used);
       break;
     }
+    case "toast": case "fruit": case "tea": serving(m, item); break;
     case "mug": mug(m, used); break;
     case "book": atlas(m); break;
     case "orange":

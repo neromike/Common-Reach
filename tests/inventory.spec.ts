@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { decodeInventory, transferItem, findDrop, placed, reach, useItem, withinReach, type Inventory, type ObjectInfo } from "../src/bridge/inventory";
+import { carry, fullMessage, hotbar, outputDish, replicate, slotCount, decodeInventory, transferItem, findDrop, placed, reach, useItem, withinReach, type Inventory, type ObjectInfo } from "../src/bridge/inventory";
 import { lift, office } from "../src/bridge/locations";
 
 const tree: ObjectInfo = {
@@ -60,4 +60,48 @@ test("previously moved trees keep their state and lose obsolete placement detail
   expect(loaded[tree.id].prop.z).toBe(tree.z - 12);
   const saved = decodeInventory(JSON.stringify({ version: 2, items: loaded }));
   expect(saved).toEqual(loaded);
+});
+
+
+test("the replicator holds one persistent serving and collecting clears the chamber", () => {
+  const items: Inventory = {};
+  expect(outputDish(items)).toBeUndefined();
+  expect(replicate(items, "tea")).toBe(true);
+  expect(replicate(items, "fruit")).toBe(false);
+  const restored = decodeInventory(JSON.stringify({ version: 2, items }));
+  const dish = outputDish(restored)!;
+  expect(dish.item).toBe("tea");
+  expect(placed(restored, "lounge", [])).toEqual([dish]);
+  expect(placed(restored, "bridge", [])).toEqual([]);
+  expect(carry(restored, dish)).toBe(true);
+  expect(outputDish(restored)).toBeUndefined();
+  expect(placed(restored, "lounge", [])).toEqual([]);
+  expect(replicate(restored, "tea")).toBe(true);
+  const next = outputDish(restored)!;
+  expect(next.id).not.toBe(dish.id);
+  expect(transferItem(restored, dish.id, "quarters-dresser")).toBe(true);
+  expect(transferItem(restored, dish.id, "quarters-dresser")).toBe(true);
+  useItem(restored, dish, "quarters");
+  expect(hotbar(restored).every(o => !o)).toBe(true);
+  expect(outputDish(restored)).toBe(next);
+});
+
+test("slots stay put and a full bar leaves fruit, dishes and stored items available", () => {
+  const items: Inventory = {};
+  for (let i = 0; i < slotCount; i++) {
+    expect(carry(items, { ...tree, id: "tree-" + i })).toBe(true);
+  }
+  expect(useItem(items, items["tree-0"].prop, "bridge")).toBe(fullMessage);
+  expect(items["tree-0"].prop.used).toBeUndefined();
+  replicate(items, "toast");
+  expect(carry(items, outputDish(items)!)).toBe(false);
+  expect(outputDish(items)?.item).toBe("toast");
+  transferItem(items, "tree-2", "quarters-locker");
+  const restored = decodeInventory(JSON.stringify({ version: 2, items }));
+  expect(hotbar(restored)[2]).toBeUndefined();
+  expect(hotbar(restored)[3]?.id).toBe("tree-3");
+  expect(carry(restored, outputDish(restored)!)).toBe(true);
+  expect(hotbar(restored)[2]?.item).toBe("toast");
+  expect(transferItem(restored, "tree-2", "quarters-locker")).toBe(false);
+  expect(restored["tree-2"].room).toBe("stored");
 });
