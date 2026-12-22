@@ -224,8 +224,11 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       return;
     }
     const { elevator } = room;
-    const dt = previous ? Math.min(0.15, (time - previous) / 1000) : 1 / 60;
+    // Limit travel per frame so a stutter cannot throw the player past a
+    // control. Doors and the lift still run on elapsed time at low frame rates.
+    const elapsed = previous ? (time - previous) / 1000 : 1 / 60;
     if (!elevator.traveling && (held.size || taps.size || input.lengthSq())) {
+      const dt = Math.min(0.15, elapsed);
       look(axis("ArrowRight", "ArrowLeft") * dt * 1.7, axis("ArrowDown", "ArrowUp") * dt * 1.3);
       const motion = new T.Vector2(axis("KeyD", "KeyA"), axis("KeyW", "KeyS")).add(input);
       motion.clampLength(0, 1).multiplyScalar(dt * walkSpeed);
@@ -235,9 +238,9 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
         elevator.open, room.collision, room.passage?.open);
       taps.clear();
     }
-    const liftState = elevator.step(camera.position, dt);
+    const liftState = elevator.step(camera.position, elapsed);
     canvas.classList.toggle("riding", elevator.traveling);
-    const sliding = room.passage?.step(camera.position, dt);
+    const sliding = room.passage?.step(camera.position, elapsed);
     previous = held.size || input.lengthSq() || sliding || liftState === "moving" ? time : 0;
     if (previous) requestFrame();
     // Leave the upper part of the screen clear at reading distance.

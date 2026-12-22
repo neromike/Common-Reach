@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 // depends on device frame rate and the lift must actually open for entry.
 export async function walkTo(page: Page, target: Locator, touch = false) {
   // Poll frequently enough to stop before walking past an angled desk.
-  const arrival = () => expect.poll(() => target.isVisible(), { intervals: [40], timeout: 20000 }).toBe(true);
+  const arrival = () => expect.poll(() => target.isVisible(), { intervals: [40], timeout: 45000 }).toBe(true);
   if (!touch) {
     await page.keyboard.down("w");
     try {

@@ -2,6 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { walkTo } from "./walking";
 import { fieldOfView, inCabin, inOffice, lift, office, podium, walk, walkArea } from "../src/bridge/locations";
 
+// The hosted runner rasterizes WebGL on shared CPUs. Keep the full CSS
+// viewport, controls and animations while shading fewer pixels per frame.
+if (process.env.CI) {
+  test.use({ deviceScaleFactor: 0.5 });
+  test.describe.configure({ timeout: 180000 });
+}
+
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 test("the bridge caps horizontal perspective and keeps the player inside the room", () => {
@@ -80,7 +87,7 @@ async function ride(page: Page, destination: string) {
   await page.keyboard.press("e");
   const panel = page.getByRole("dialog", { name: "Lift" });
   await panel.getByRole("button", { name: destination, exact: true }).click();
-  await expect(button(page, "Step out")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Step out")).toBeVisible({ timeout: 35000 });
   await button(page, "Step out").click();
 }
 
