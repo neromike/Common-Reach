@@ -429,5 +429,19 @@ export function workroom(m: Model): RoomPlan {
     spots.push({ id, x: center.x, y: center.y, z: center.z });
     solids.push({ x, z, width: 1.94, depth: 1.021, angle });
   }
-  return { spots, solids, update(data) { updates.forEach(update => update(data)); } };
+  const objects: RoomPlan["objects"] = [
+    { id: "engineering-scanner", name: "Field scanner", item: "tool",
+      description: "A hand scanner with a folding antenna. Its short-range probes can sample the room around you.",
+      x: 0.814, y: 1.027, z: 0.66, width: 0.18, height: 0.08, depth: 0.3 },
+    { id: "engineering-coils", name: "Receiver coils",
+      description: "A pair of helical windings surrounds the ranging column. The glass jacket insulates the coil from the service aisles.",
+      x: 0, y: 2.03, z: -1.48, width: 1.62, height: 3.6, depth: 1.62 },
+  ];
+  for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) {
+    objects.push({ id: "engineering-bank-" + s + "-" + i, name: i % 2 ? "Coolant bank" : "Service rack",
+      description: i % 2 ? "Sealed cartridges draw heat from the ranging buffer. The upper pipes carry it to the radiators."
+        : "A glass-fronted equipment rack. The blue lights mark the timing paths between the receiver and the ship’s clock.",
+      x: s * 6.13, y: 1.81, z: 3.5 + s * i * 2.54, width: 0.32, height: 2.34, depth: 2.44 });
+  }
+  return { spots, solids, objects, update(data) { updates.forEach(update => update(data)); } };
 }

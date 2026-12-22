@@ -83,13 +83,15 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
   for (let i = -1; i <= 1; i++) m.strip(aft, light, i * 0.85, 3.01, -d / 2, 0.6, 0.06, 2.39);
 
   const doors = slidingDoors(aft, lift.halfDoor);
-  let called = false, traveling = false;
+  let called = false, traveling = false, transit = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   return {
     panel, board,
     call() { called = true; },
     ride(position: T.Vector3) {
       if (!inCabin(position)) return;
       traveling = true;
+      transit = reduced.matches ? 0 : 0.87;
       position.set(0, 1.65, lift.z + 1.45);
     },
     get traveling() { return traveling; },
@@ -98,6 +100,8 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
       if (atDoor(p)) called = false;
       const moving = doors.step(!traveling && (called || atDoor(p)), dt);
       if (traveling && !moving) {
+        transit -= dt;
+        if (transit > 0) return "moving";
         traveling = false;
         return "arrived";
       }

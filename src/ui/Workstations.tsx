@@ -34,16 +34,13 @@ export function Workstations({ assignments, configuring, configure, save }: Retu
       <button aria-label="Close configuration" onClick={() => configure(null)}><Icon name="close" /></button>
     </div>
     <h2>Configure workstation</h2>
-    <select aria-label="Workstation" value={configuring} onChange={e => configure(e.target.value as Place)}>
-      {positions.map(id => <option key={id} value={id}>{places[id]} · {applications[assignments[id]]}</option>)}
-    </select>
-    <p>Choose what opens here. You can use the same application at several desks.</p>
+    <p>{places[configuring]} · Choose what opens at this console.</p>
     <div className="app-grid">
       {appList.map(app => <button key={app} aria-pressed={app === assignments[configuring]}
         onClick={() => save({ ...assignments, [configuring]: app })}>
         <Icon name={app} />{applications[app]}
       </button>)}
     </div>
-    <button className="link" onClick={() => save(defaults)}><Icon name="reset" />Restore all defaults</button>
+    <button className="link" onClick={() => save({ ...assignments, [configuring]: defaults[configuring] })}><Icon name="reset" />Restore default</button>
   </dialog>;
 }

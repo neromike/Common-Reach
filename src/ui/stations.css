@@ -201,3 +201,6 @@ dialog .link { align-self: start; }
   .working { --top: 54px; --bottom: 60px; }
   .heading { min-height: 56px; }
 }
+
+
+.ship.station main { margin-bottom: 0; }

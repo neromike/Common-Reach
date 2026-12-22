@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import type { Option } from "../game";
 import { Icon, type IconName } from "./Icon";
-import { useGame, type Page } from "./navigation";
+import { deckOf, useGame, type Page } from "./navigation";
 
 export function Go({ page, icon, children, primary = false }: {
   page: Page; icon?: IconName; children: ReactNode; primary?: boolean;
 }) {
-  const { go } = useGame();
+  const { go, travel, page: current } = useGame();
+  if (travel.graphics && (deckOf(page) !== deckOf(current) || page === "lounge" || current === "lounge")) return null;
   return <button className={primary ? "primary" : "link"} onClick={() => go(page)}>
     {icon && <Icon name={icon} />}{children}{!icon && <Icon name="arrow" />}
   </button>;

@@ -9,9 +9,9 @@ import { statusBoards } from "./status";
 import { workroom } from "./workroom";
 import { quarters } from "./quarters";
 import { lounge } from "./lounge";
-import type { Room, RoomPlan } from "./room";
+import type { Prop, Room, RoomPlan } from "./room";
 import { buildLift } from "./lift";
-import { lift, walkArea, office } from "./locations";
+import { desk, lift, walkArea, office } from "./locations";
 import { positions } from "./consoles";
 
 function wallStation(m: Model, aft: T.Group, side: number) {
@@ -73,6 +73,19 @@ function bridge(m: Model, aft: T.Group) {
   cabin.rotation.y = -Math.PI / 2;
   m.root.add(cabin);
   const starboard = ({ x, z }: { x: number; z: number }) => ({ x: office.x - z, z: office.z + x });
+  const bridgeProps: Prop[] = [
+    { id: "bridge-glass", name: "Forward viewport", description: "The armoured glass is a stack of clear ceramic layers. Beyond it Kepler Station drifts against the bright bands of Caelus.",
+      x: 0, y: 2.32, z: -6.32, width: 15.8, height: 3.22, depth: 0.15 },
+    { id: "bridge-port-glass", name: "Port viewport", description: "Between the window ribs you can see the pale border of a dust cloud. The system’s star is farther aft on this side.",
+      x: -7.95, y: 2.32, z: 1.8, width: 0.14, height: 3.2, depth: 16 },
+    { id: "bridge-reader", name: "Duty scanner", item: "tool", description: "A portable field reader issued to the officer on watch. The little antenna picks up weak signals in each compartment.",
+      x: desk.x + Math.cos(desk.angle) * 0.94, y: 0.969, z: desk.z + Math.sin(desk.angle) * 0.94,
+      width: 0.18, height: 0.08, depth: 0.3, angle: -desk.angle },
+  ];
+  const cradle = group(m.root, desk.x, 0, desk.z);
+  cradle.rotation.y = -desk.angle;
+  m.box(cradle, cream, 0.894, 0.849, 0, 0.37, 0.144, 0.49, 0.04);
+  m.box(cradle, graphite, 0.94, 0.921, 0, 0.247, 0.016, 0.379, 0.007);
   const desks = {
     port: consoleDesk(m, -1), starboard: consoleDesk(m, 1),
     aftLeft: wallStation(m, aft, -1), aftRight: wallStation(m, aft, 1),
@@ -80,6 +93,10 @@ function bridge(m: Model, aft: T.Group) {
   const anchors = positions.map(id => ({ id, point: desks[id].anchor, display: desks[id].display }));
   return {
     anchors,
+    objects: [...bridgeProps, ...(study.objects ?? []).map(o => ({
+      ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
+      seat: o.seat === undefined ? undefined : o.seat + cabin.rotation.y,
+    }))],
     solids: [...boards.solids, ...study.solids.map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
     }))],

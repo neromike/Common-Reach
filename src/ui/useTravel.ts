@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { roomList, type Activity, type Meal, type Preferences, type Room } from "../bridge/room";
+import type { Station } from "../bridge";
 import type { Page } from "./navigation";
 
 const storageKey = "meridian.ship";
@@ -22,7 +23,8 @@ function loadHome(): Home {
 export function useTravel(go: (page: Page) => void, graphics: boolean) {
   const [home, setHome] = useState(loadHome);
   const [panel, show] = useState<Panel | null>(null);
-  const [viaLift, setViaLift] = useState(false);
+  const [browse, setBrowse] = useState<Room>("bridge");
+  const [bearing, setBearing] = useState<{ target: Station } | null>(null);
 
   function save(changes: Partial<Home>) {
     const next = { ...home, ...changes };
@@ -31,11 +33,21 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
     catch { /* Session only. */ }
   }
 
-  function visit(room: Room) {
-    setViaLift(panel === "lift");
-    if (room !== home.room) save({ room });
-    show(graphics ? null : "directory");
-    if (graphics) go("bridge");
+  // Browsing facilities in the text interface never changes the 3D deck.
+  function selectDeck(room: Room) {
+    if (!graphics) {
+      setBrowse(room);
+      return;
+    }
+    if (panel !== "lift" || room === home.room) return;
+    save({ room });
+    show(null);
+  }
+
+  function face(target: Station) {
+    setBearing({ target });
+    show(null);
+    go("bridge");
   }
 
   function interact(id: Activity) {
@@ -63,7 +75,7 @@ export function useTravel(go: (page: Page) => void, graphics: boolean) {
     if (graphics) go("bridge");
   }
 
-  return { home, panel, viaLift, graphics, visit, show, interact, serve };
+  return { home, panel, browse, graphics, selectDeck, show, interact, serve, face, bearing };
 }
 
 export type Travel = ReturnType<typeof useTravel>;

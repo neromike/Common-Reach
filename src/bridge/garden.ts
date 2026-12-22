@@ -1,6 +1,6 @@
 import * as T from "three";
 import { group, type Model } from "./model";
-import { amber, cyan, graphite, ivory, light, pearl, silver, slate } from "./finishes";
+import { cyan, graphite, ivory, light, pearl, silver, slate } from "./finishes";
 
 const greens = [0x236750, 0x418b4b, 0x769f42, 0xa6c85b, 0x388463, 0x598e42];
 const up = new T.Vector3(0, 1, 0);
@@ -60,7 +60,7 @@ export function planting(m: Model) {
   }
 
   // A pair of fruiting trees above a lower layer of broad-leaf herbs.
-  return (parent: T.Group, x: number, z: number, side: number, tall: boolean) => {
+  return (parent: T.Group, x: number, z: number, side: number, tall: boolean, harvested = false) => {
     const bed = group(parent, x, 0, z);
     m.pool(bed, 0, 1, 0, 0.012, 0, 3.25, 1.78).rotation.x = -Math.PI / 2;
     m.box(bed, graphite, 0, 0.09, 0, 1.39, 0.18, 0.63, 0.06);
@@ -101,9 +101,9 @@ export function planting(m: Model) {
       branch(tree, elbow, tip, 0.016);
       leaves(tree, elbow, tall ? 6 : 4, 0.29, a + 0.5);
       leaves(tree, tip, tall ? 13 : 9, 0.41, a);
-      if (tall && i % 3 !== 2) {
-        m.part(tree, i % 2 ? 0xffa129 : 0xf47923, tip.x, tip.y - 0.073, tip.z + 0.044,
-          new T.SphereGeometry(0.059, 8, 5));
+      if (tall && i % 3 !== 2 && !(harvested && i === 3)) {
+        const tint = harvested ? 0xd7ad39 : i % 2 ? 0xffa129 : 0xf47923;
+        m.part(tree, tint, tip.x, tip.y - 0.073, tip.z + 0.044, new T.SphereGeometry(0.059, 8, 5));
       }
     }
   };
@@ -144,15 +144,4 @@ export function teaTable(m: Model, wall: T.Group) {
   m.part(table, silver, 0, 0.29, 0, new T.CylinderGeometry(0.088, 0.206, 0.58, 24));
   m.part(table, graphite, 0, 0.565, 0, new T.CylinderGeometry(0.319, 0.29, 0.051, 32));
   m.part(table, ivory, 0, 0.591, 0, new T.CylinderGeometry(0.32, 0.318, 0.014, 32));
-  const cup = group(table, 0.166, 0.598, -0.054);
-  m.part(cup, 0x418581, 0, 0.055, 0, new T.CylinderGeometry(0.05, 0.039, 0.11, 20));
-  m.part(cup, 0x53291a, 0, 0.111, 0, new T.CylinderGeometry(0.045, 0.045, 0.002, 20));
-  m.part(cup, 0x418581, 0.054, 0.061, 0, new T.TorusGeometry(0.027, 0.008, 6, 16));
-  for (let i = 0; i < 2; i++) {
-    const book = group(table, -0.078, 0.613 + i * 0.03, 0.011);
-    book.rotation.y = i ? 0.37 : -0.18;
-    m.box(book, i ? 0xd16444 : 0x355060, 0, 0, 0, 0.176, 0.03, 0.244);
-    m.box(book, ivory, 0.009, 0, 0, 0.161, 0.022, 0.246);
-    m.box(book, amber, 0.012, 0.016, -0.044, 0.089, 0.003, 0.008);
-  }
 }

@@ -6,6 +6,8 @@ import { activityIcons, activityName } from "./Directory";
 import { Icon } from "./Icon";
 import { useGame } from "./navigation";
 import { applications, places, positions, type Application, type Assignments, type Place } from "../bridge/consoles";
+import { Inventory } from "./Inventory";
+import type { ObjectInfo } from "../bridge/inventory";
 import { Workstations, useWorkstations } from "./Workstations";
 
 type Scene = NonNullable<ReturnType<typeof createBridge>>;
@@ -39,16 +41,23 @@ interface Props {
 export function Bridge({ active, focused, speaking, onUnavailable, onComputer }: Props) {
   const workstations = useWorkstations();
   const { assignments, configuring, configure } = workstations;
-  const walking = active && !focused && !configuring;
+  const [selection, setSelection] = useState<Station | ObjectInfo | null>();
+  const [count, setCount] = useState(0);
+  const [seated, setSeated] = useState(false);
+  const browsing = selection !== undefined;
+  const walking = active && !focused && !configuring && !browsing;
   const { go, view, travel, openSurvey } = useGame();
-  const { home, viaLift } = travel;
+  const { home, bearing } = travel;
   const current = rooms[home.room];
   const [inOffice, setInOffice] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene | null>(null);
+  const pendingFace = useRef<Station | null>(null);
   const lastOffice = useRef(false);
-  const nearestDesk = useRef<Place>("port");
+  const nearestDesk = useRef<Place | null>(null);
+  const sitting = useRef(false);
   const nearest = useRef<Station | null>(null);
+  const prompt = useRef<HTMLButtonElement>(null);
   const labels = useRef(new Map<Station, HTMLDivElement>());
   const state = useRef({ active, focused, speaking, home });
   const panels = useRef(readouts(view, assignments));
@@ -59,7 +68,14 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
     if (active) scene.current?.updateReadouts(panels.current);
   }, [view, active, assignments]);
 
-  const activate = useEffectEvent((id: Station) => openStation(isDesk(id) ? assignments[id] : id));
+  function useStation(id: Station) {
+    if (scene.current?.canUse(id)) openStation(isDesk(id) ? assignments[id] : id);
+  }
+  const activate = useEffectEvent(useStation);
+  const examine = useEffectEvent((o: Station | ObjectInfo) => {
+    if (o === "lift" || o === "select" || o === "directory") useStation(o);
+    else setSelection(o);
+  });
 
   // The camera updates only DOM transforms. Never render the station tree per frame.
   useEffect(() => {
@@ -67,13 +83,20 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
     async function load() {
       const { createBridge } = await import("../bridge");
       if (disposed) return;
-      const bridge = createBridge(canvas.current!, (markers, captain) => {
+      const bridge = createBridge(canvas.current!, (markers, captain, sittingDown, aimed) => {
+        const hint = prompt.current!;
+        hint.hidden = !aimed;
+        if (aimed) hint.querySelector("span")!.textContent = aimed.name;
+        if (sittingDown !== sitting.current) {
+          sitting.current = sittingDown;
+          setSeated(sittingDown);
+        }
         if (captain !== lastOffice.current) {
           lastOffice.current = captain;
           setInOffice(captain);
         }
-        const desk = markers.find(m => isDesk(m.id))?.id;
-        if (desk && isDesk(desk)) nearestDesk.current = desk;
+        const desk = markers.find(m => m.near && isDesk(m.id))?.id;
+        nearestDesk.current = desk && isDesk(desk) ? desk : null;
         nearest.current = markers.find(m => m.near)?.id ?? null;
         for (const [id, label] of labels.current) {
           const marker = markers.find(m => m.id === id);
@@ -81,17 +104,23 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
           label.hidden = !marker;
           label.classList.toggle("near", nearest.current === id);
           if (marker) {
+            label.classList.toggle("distant", !marker.near);
+            const range = label.querySelector("small")!;
+            const value = marker.distance.toFixed(1) + " m";
+            if (range.textContent !== value) range.textContent = value;
             label.style.setProperty("--x", marker.x + "px");
             label.style.setProperty("--y", marker.y + "px");
           }
         }
-      }, activate, state.current.home.room);
+      }, examine, state.current.home.room);
       if (!bridge) return onUnavailable();
       scene.current = bridge;
+      setCount(bridge.kit().carried.length);
       bridge.updateReadouts(panels.current);
       bridge.setPreferences(state.current.home);
       bridge.setActive(state.current.active);
       bridge.setComputer(state.current.focused, state.current.speaking);
+      if (pendingFace.current) bridge.face(pendingFace.current);
     }
     load().catch(onUnavailable);
     return () => {
@@ -103,14 +132,19 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
 
   useEffect(() => {
     state.current.home = home;
-    scene.current?.travel(home.room, viaLift);
+    scene.current?.travel(home.room);
     scene.current?.setPreferences(home);
-  }, [home, viaLift]);
+  }, [home]);
+  useEffect(() => {
+    if (!bearing) return;
+    if (scene.current) scene.current.face(bearing.target);
+    else pendingFace.current = bearing.target;
+  }, [bearing]);
 
   useEffect(() => {
-    state.current.active = active && !configuring;
+    state.current.active = active && !configuring && !browsing;
     scene.current?.setActive(state.current.active);
-  }, [active, configuring]);
+  }, [active, configuring, browsing]);
   useEffect(() => {
     state.current.focused = focused;
     state.current.speaking = speaking;
@@ -119,11 +153,19 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   useEffect(() => {
     if (!walking) return;
     function interact(e: KeyboardEvent) {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return;
+      if (!scene.current || e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return;
       const id = nearest.current;
-      if (e.code === "KeyE" && id) activate(id);
+      if (e.code === "KeyE") {
+        if (id) activate(id);
+        else setSelection(scene.current?.aimedAt() ?? null);
+      }
+      if (e.code === "KeyI") setSelection(null);
+      if (e.code === "KeyC" && scene.current?.canUse("computer")) {
+        e.preventDefault();
+        activate("computer");
+      }
       if (e.code === "KeyB") scene.current?.faceOffice();
-      if (e.code === "KeyF" && home.room === "bridge" && !inOffice) configure(nearestDesk.current);
+      if (e.code === "KeyF" && nearestDesk.current && scene.current?.canUse(nearestDesk.current)) configure(nearestDesk.current);
       if (e.code === "KeyL") scene.current?.faceLift();
       if (e.code === "KeyR") scene.current?.reset();
     }
@@ -166,12 +208,13 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         const label = isDesk(id) && app !== "survey" ? "Use " + title + " console" : id === "computer" ? "Talk to Meridian" : title;
         return <div key={id} hidden className={"marker target-" + id}
           ref={item => { if (item) labels.current.set(id, item); else labels.current.delete(id); }}>
-          <span>
-            <button aria-label={label} onClick={() => openStation(app)}>
+          <span className="waypoint"><Icon name={icon} />{title}<small /></span>
+          <span className="operate">
+            <button aria-label={label} onClick={() => useStation(id)}>
               <Icon name={icon} />{title}<kbd>E</kbd>
             </button>
             {isDesk(id) && <button aria-label={"Configure " + places[id] + " workstation"}
-              title="Configure workstation (F)" onClick={() => configure(id)}><Icon name="configure" /></button>}
+              title="Configure workstation (F)" onClick={() => { if (scene.current?.canUse(id)) configure(id); }}><Icon name="configure" /></button>}
           </span>
           {id !== "select" && id !== "exit" && <i />}
         </div>;
@@ -180,8 +223,8 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         <div className="eyebrow"><span className="beacon" />{view.outcome ? "Watch complete" : "Current assignment"}</div>
         <h1>{view.title}</h1>
         <p>{view.objective}</p>
-        <button className="brief-link" onClick={() => go(view.outcome ? "command" : "briefing")}>
-          {view.outcome ? "View debrief" : "View briefing"}<Icon name="arrow" />
+        <button className="brief-link" onClick={() => travel.show("directory")}>
+          Find a station<Icon name="arrow" />
         </button>
       </aside> : <aside className="assignment room-name" aria-live="polite">
         <div className="eyebrow"><span className="beacon" />Meridian · Deck {current.deck}</div>
@@ -196,6 +239,16 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       <div className="walk-hint">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
         <span><Icon name="mouse" /> Drag to look</span>
+      </div>
+      <div className="arriving" role="status"><Icon name="lift" />Turbolift · Deck {current.deck} · {current.name}</div>
+      <div className="pocket">
+        <button hidden className="examine" ref={prompt} onClick={() => setSelection(scene.current?.aimedAt() ?? null)}>
+          <Icon name="inspect" />Examine <span />
+        </button>
+        {seated && <button className="stand" onClick={() => scene.current?.stand()}><Icon name="seat" />Stand up</button>}
+        <button aria-label="Inventory" title="Inventory and nearby objects (I)" onClick={() => { if (scene.current) setSelection(null); }}>
+          <Icon name="bag" /><span>Inventory</span>{count > 0 && <b>{count}</b>}<kbd>I</kbd>
+        </button>
       </div>
       <div className="view-tools">
         {home.room === "bridge" && <button className="office-link"
@@ -212,6 +265,8 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
           <Icon name="full" /></button>}
       </div>
     </div>
+    {browsing && scene.current && <Inventory scene={scene.current} initial={selection}
+      close={() => setSelection(undefined)} activate={useStation} assignments={assignments} changed={setCount} />}
     {configuring && <Workstations {...workstations} />}
   </div>;
 }

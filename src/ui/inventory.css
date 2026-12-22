@@ -1,0 +1,19 @@
+dialog.inventory {
+  width: min(430px, 94vw);
+  max-height: 84dvh;
+  gap: 14px;
+  background: linear-gradient(135deg, #1e3442, #101f2b 65%);
+  border: 1px solid #8fc6d456;
+  overscroll-behavior: contain;
+}
+.inventory .eyebrow { justify-content: space-between; }
+.inventory .eyebrow button { border: 0; background: none; color: var(--amber); padding: 0; }
+.inventory h2 { font-size: 1.7rem; }
+.item-list { display: grid; gap: 5px; }
+.item-list:empty { display: none; }
+.inventory .item-row { justify-content: flex-start; padding-inline: 13px; }
+.item-row .icon:first-child { color: var(--mint); width: 18px; }
+.item-row .icon:last-child { margin-left: auto; width: 15px; }
+.item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.item-actions:empty { display: none; }
+.item-note { padding: 12px 15px; border-left: 2px solid var(--mint); background: #56f5de0c; }

@@ -84,8 +84,8 @@ function Lounge() {
     <img src="./lounge.svg" alt="Two cups by a quiet window overlooking the rings of Caelus" />
     <section>
       <div className="eyebrow">Observation lounge · Deck 04</div>
-      {travel.graphics && <button className="link" onClick={() => travel.visit("lounge")}>
-        <Icon name="directory" />Explore lounge</button>}
+      {travel.graphics && <button className="link" onClick={() => travel.show("directory")}>
+        <Icon name="directory" />Deck directory</button>}
       <h2>{view.outcome ? "A seat by the window" : "Morning over Caelus"}</h2>
       {view.outcome ? <>
         <p className="lead">{view.outcome.conversation}</p>

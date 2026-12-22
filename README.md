@@ -6,7 +6,7 @@ This is the first playable investigation from [the design document](Common_Reach
 
 ## Play a watch
 
-1. Choose **View briefing** to read Kepler’s message and hear from the crew. For a quieter start, visit **Terminal → Lounge**.
+1. Walk up to a workstation. The distance tag changes to an action when you are within reach. The aft left console opens **Terminal** for Kepler’s briefing. The forward left console opens **Science** by default. Press **F** at a desk to assign another application.
 2. In **Science**, take a passive optical track and compare it with Kepler’s active reading. **Evidence** lets you overlay traces and keep notes. Mark a working theory under **Hypotheses**.
 3. Use **Engineering** to change the reference or cool the receiver. **Operations** can move the ship, obtain logs, deploy the scout or negotiate a later slot. Check the cost before ordering an operation.
 4. In **Command**, choose and send your recommendation. A safe escort, referral or withdrawal can end the watch with questions still open. Review your debrief, talk with Tomas or start the next watch.
@@ -17,14 +17,15 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 | --- | --- |
 | WASD or touch pad | Walk around the current deck |
 | Drag or arrow keys | Look around |
-| E or a label | Use nearby equipment, talk to Meridian or operate the lift |
-| M or Decks | Open the deck directory. Choose a room or press 1–4 while the directory is open |
-| F or the sliders beside a label | Assign an application to a workstation |
+| E or a nearby label | Use equipment within 2.3 metres or operate the turbolift |
+| Click or tap an object | Examine it. Available actions include use, sit, pick up and drop |
+| I or Inventory | See what you carry and what is within reach, including small objects and gauges |
+| M or Decks | Check the deck plan or turn toward a landmark on the current deck |
+| F or the sliders beside a label | Assign an application to the nearby workstation |
 | B or Captain’s room | Face the automatic doors between the bridge and the captain’s room. Walk forward to cross |
 | L or the lift icon | Turn toward the lift. Walk up to open the doors and step inside |
-| C or the glowing rings | Talk to Meridian |
-| R | Return to the starting view on the current deck |
-| Dock or 1–6 | Bridge, Science, Engineering, Terminal, Command, Tactical |
+| C or the glowing rings | Talk to Meridian when standing by the projection |
+| R | Face the main windows without moving |
 | Esc | Close a panel, return from a station to your room, or pause |
 | Pause button | Save, resume or turn off first-person mode |
 
@@ -34,7 +35,7 @@ Each of the four desks can open **Science**, **Engineering**, **Command**, **Tac
 
 ## Explore Meridian
 
-To ride the lift, face aft with **L**, walk in and use **E** or **Choose deck**. Select a destination. When the doors open, walk forward or choose **Step out**. The lift connects four decks. Use **Decks** anywhere to go directly to a room or use its facilities.
+The turbolift connects the four decks. Press **L** to face it, walk inside, then press **E** or tap **Choose deck**. Select a destination or press **1–4** in the cabin panel. When the doors open, walk forward or choose **Step out**. The **Decks** guide turns you toward a landmark. You still need to walk there and steer around furnishings.
 
 | Deck | Room | Things to do |
 | --- | --- | --- |
@@ -42,11 +43,13 @@ To ride the lift, face aft with **L**, walk in and use **E** or **Choose deck**.
 | 01A | Captain’s room | Walk through the starboard doors. Open Command at the desk or review reports in the library. |
 | 02 | Engineering workroom | Check the receiver’s latest trace, heat, power and clock source. Isolate the receiver, launch a scout or read the field manual. |
 | 03 | Your quarters | Change the bedside lighting, read messages at the desk and open your records at the bookshelf. |
-| 04 | Observation lounge | Choose a serving for two at the fabricator, join the crew at the table or look through the telescope. |
+| 04 | Observation lounge | Sit in a booth at Perihelion, pick an orange, order from the fabricator, join the crew at the table or look through the telescope. |
 
-The browser remembers the last deck, cabin lighting and table setting. Reloading starts you at a clear viewpoint in that room. Walking, riding the lift and choosing food take no watch time. Breakfast with Imani takes the five minutes shown on the action.
+Click a chair to sit. Choose **Stand up** or start walking to get up again. Examine a planter’s small blue gauge to read its water level. You can pick fruit or take the whole tree, carry it in the lift and drop it where there is clear floor. Fixed equipment and decorative objects have descriptions. The actions offered depend on the object.
 
-Walking is optional. The entire investigation works through the dock in portrait or landscape, including when WebGL 2 is unavailable. The separate [orbital survey](survey.html) requires WebGL 2 and is available through the lounge telescope, Terminal, Pause or the aft right console in the default layout. Drag to orbit, scroll or pinch to zoom and use the chevrons to switch worlds.
+The browser remembers carried items, their condition and dropped locations, the last deck, cabin lighting and table setting. Reloading starts you at a clear viewpoint in that room. Walking, riding the lift and choosing food take no watch time. Breakfast with Imani takes the five minutes shown on the action.
+
+If WebGL 2 is unavailable or you turn off first-person mode in Pause, the text interface keeps a station bar and keyboard shortcuts **2–6**. Its directory opens facilities without changing the saved first-person deck. The [orbital survey](survey.html) requires WebGL 2 and is available from the telescope, Terminal or a configured console.
 
 ## Saves and offline play
 
@@ -78,6 +81,10 @@ Keep the domain independent of browser, UI and renderer code. Both navigation pa
 [room.ts](src/bridge/room.ts) defines deck identity, dimensions, entry points and the room builder contract. Each new interior supplies its own geometry, furniture footprints and interaction points. [deck.ts](src/bridge/deck.ts) adds the common lift and chooses a builder. [index.ts](src/bridge/index.ts) shares one renderer, sky and camera, releases the previous room when the lift doors close and populates the new room with the current instrument readings. [useTravel.ts](src/ui/useTravel.ts) routes room interactions to the same station controls used by the dock. The directory also exposes room activities in terminal mode.
 
 [finishes.ts](src/bridge/finishes.ts) supplies the common palette, carpet and ceiling fixtures. The captain’s room is built in local coordinates and attached to the bridge in [deck.ts](src/bridge/deck.ts). Its furniture and interactions rotate with the room. The lift and the captain’s room use the same [sliding doors](src/bridge/doors.ts). Walking uses each door’s current opening to check clearance.
+
+[orbit.ts](src/bridge/orbit.ts) places the rooms around one lift shaft. The bridge faces the bow, Engineering looks aft to port toward the sun, quarters look to starboard at the moon and the café faces slightly to port with side windows. Planet rotation and station motion use visual time independently of the watch clock. Reduced motion holds the scene still.
+
+To make an object interactive, add a uniquely named `Prop` to its room plan. Define its local bounds and description. Optional `seat`, `action` and `item` fields provide seated camera yaw, an equipment action or a portable model. [objects.ts](src/bridge/objects.ts) handles picking, seating and geometry. [inventory.ts](src/bridge/inventory.ts) stores only changed items in `meridian.inventory`, separate from campaign data. [portable.ts](src/bridge/portable.ts) builds each movable model at a bottom-centred origin.
 
 Start with [the simulation guide](docs/simulation.md) for the fictional instrument equations, how to add a case and what needs save compatibility work. It contains case spoilers.
 

@@ -193,10 +193,9 @@ export function Computer(props: ComputerProps) {
             <Icon name="signal" />
             <div>
               <p>{answer.text}</p>
-              {target && <button onClick={() => {
+              {target && (!travel.graphics || target === "directory") && <button onClick={() => {
                 props.onClose();
                 if (target === "directory") travel.show("directory");
-                else if (target === "lounge" && travel.graphics) travel.visit("lounge");
                 else go(target);
               }}>
                 {links[target]} <Icon name="arrow" />

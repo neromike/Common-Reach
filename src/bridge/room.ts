@@ -23,7 +23,28 @@ export type Activity = keyof typeof activities;
 export type Meal = "toast" | "fruit" | "tea";
 export type Preferences = { evening: boolean; meal: Meal };
 
+export type ItemKind = "tree" | "mug" | "book" | "orange" | "plant" | "tool";
+
+// Local-space interaction bounds, centered on the visible object. Seats
+// specify a camera yaw. Movable items are drawn independently of the deck.
+export interface Prop {
+  id: string;
+  name: string;
+  description: string;
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+  depth: number;
+  angle?: number;
+  seat?: number;
+  item?: ItemKind;
+  action?: Activity;
+}
+
 export interface RoomPlan {
+  objects?: Prop[];
   spots: { id: Activity; x: number; y: number; z: number; surface?: Mesh }[];
   solids: Solid[];
   update?(readouts: Readouts): void;

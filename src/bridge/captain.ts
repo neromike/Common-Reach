@@ -1,9 +1,9 @@
 import * as T from "three";
 import { decal, group, type Model, texture } from "./model";
 import { amber, carpet, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
-import { planting, teaTable, windowSeat } from "./garden";
+import { teaTable, windowSeat } from "./garden";
 import type { Readouts } from "./instruments";
-import type { RoomPlan } from "./room";
+import type { Prop, RoomPlan } from "./room";
 
 const ink = 0x142742, blue = 0x284868, gold = 0xeab56d;
 const halfPi = Math.PI / 2;
@@ -131,11 +131,6 @@ function briefingDesk(m: Model, desk: T.Group) {
     }
     m.strip(desk, i ? teal : amber, -0.538, 0.95, -0.092 - i * 0.069, 0.136, 0.012, 0.037);
   }
-  const cup = group(desk, -1.016, 0.941, -0.118);
-  m.part(cup, cream, 0, 0.079, 0, new T.CylinderGeometry(0.074, 0.061, 0.158, 22));
-  m.part(cup, gold, 0, 0.145, 0, new T.CylinderGeometry(0.074, 0.074, 0.012, 22));
-  m.part(cup, ink, 0, 0.159, 0, new T.CylinderGeometry(0.067, 0.067, 0.003, 22));
-  m.part(cup, cream, -0.072, 0.082, 0, new T.TorusGeometry(0.042, 0.01, 6, 18));
   const notes = group(desk, 0.977, 0.94, -0.094);
   notes.rotation.y = -0.239;
   m.box(notes, blue, 0, 0.025, 0, 0.338, 0.05, 0.452, 0.024);
@@ -311,6 +306,7 @@ export function captain(m: Model): RoomPlan {
   galleryWall.rotation.y = -halfPi;
   gallery(m, galleryWall);
 
+  const objects: Prop[] = [];
   const solids: RoomPlan["solids"] = [];
   function place(x: number, z: number, width: number, depth: number, angle = 0) {
     const node = group(m.root, x, 0, z);
@@ -321,11 +317,37 @@ export function captain(m: Model): RoomPlan {
 
   const desk = place(-0.394, -6.15, 2.77, 1.09);
   const command = briefingDesk(m, desk);
-  chair(m, place(desk.position.x, -7.329, 0.93, 1.062), true);
-  chair(m, place(2.441, -3.074, 0.93, 0.962, -2.393), false);
+  const captainSeat = place(desk.position.x, -7.329, 0.93, 1.062);
+  const guest = place(2.441, -3.074, 0.93, 0.962, -2.393);
+  chair(m, captainSeat, true);
+  chair(m, guest, false);
+  objects.push(
+    { id: "captain-desk", action: "brief", name: "Command desk", description: "The gold compass on the front matches the one woven into the carpet. Both sides of the display show the same watch briefing.",
+      x: desk.position.x, y: 0.47, z: desk.position.z, width: 2.77, height: 0.94, depth: 1.09 },
+    { id: "captain-chair", name: "Captain’s chair", description: "The armrests have worn smooth. From here, the whole room is in view over the briefing display.",
+      x: captainSeat.position.x, y: 0.8, z: captainSeat.position.z, width: 0.93, height: 1.6, depth: 1.062, seat: Math.PI },
+    { id: "captain-guest", name: "Visitor’s chair", description: "A low swivel chair angled toward the desk. The guest gets a clear view of the briefing.",
+      x: guest.position.x, y: 0.61, z: guest.position.z, width: 0.93, height: 1.22, depth: 0.962, angle: guest.rotation.y, seat: guest.rotation.y + Math.PI },
+    { id: "captain-notes", name: "Writing pad", description: "A brass stylus rests across the page. Under the top sheet, you can feel the impression of a sketched orbit.",
+      x: desk.position.x + 0.977, y: 0.981, z: desk.position.z - 0.094, width: 0.338, height: 0.08, depth: 0.452, angle: -0.239 },
+    { id: "captain-mug", item: "mug", name: "Captain’s mug", description: "The narrow gold band has worn thin where a thumb rests against the glaze.",
+      x: desk.position.x - 1.016, y: 1.02, z: desk.position.z - 0.118, width: 0.18, height: 0.16, depth: 0.15, angle: Math.PI },
+    { id: "captain-compass", name: "Compass rug", description: "The long point of this compass rose lines up with the desk. There are ninety-six gold and blue stitches around the rim.",
+      x: desk.position.x, y: 0.005, z: desk.position.z, width: 3.64, height: 0.01, depth: 4.13 },
+  );
   const corner = place(2.85, -7.45, 3.92, 1.32, -Math.PI / 4);
   const archive = library(m, corner);
   solids.push({ x: 3.975, z: -3.12, width: 0.54, depth: 3.5 });
+  objects.push(
+    { id: "captain-files", action: "archive", name: "Archive drawers", description: "Flat drawers under the research display hold folded charts, sample envelopes and hard copies of older reports.",
+      x: 2.62, y: 0.54, z: -7.22, width: 3.09, height: 1.08, depth: 0.67, angle: corner.rotation.y },
+    { id: "captain-landscape", name: "Coastal sunset", description: "A pale sun hangs above four ridges. From the desk, the dark valley between them looks like the entrance to a harbor.",
+      x: 4.03, y: 2.239, z: -3.16, width: 3.18, height: 1.69, depth: 0.11, angle: -halfPi },
+    { id: "captain-shelf", name: "Bound journals", description: "Each spine carries a little white label with the name of a port. A few names turn up more than once.",
+      x: 3.93, y: 1.052, z: -4.188, width: 0.94, height: 0.31, depth: 0.21, angle: -halfPi },
+    { id: "captain-vase", name: "Ceramic vase", description: "A hairline seam runs through the blue glaze. Someone repaired the neck and added a ring of gold around the lip.",
+      x: 3.927, y: 1.099, z: -2.137, width: 0.29, height: 0.39, depth: 0.29 },
+  );
 
   const sofa = group(m.root, -3.038, 0, -3.609);
   sofa.rotation.y = halfPi;
@@ -334,14 +356,29 @@ export function captain(m: Model): RoomPlan {
   teaTable(m, sofa);
   solids.push({ x: -3.336, z: -3.609, width: 1.032, depth: 3.98 },
     { x: -2.508, z: -4.142, width: 0.474, depth: 0.641 });
-  const plant = planting(m);
-  plant(place(-3.109, -7.748, 1.61, 0.81, 0.342), 0, 0, 1, true);
-  plant(place(2.88, -0.922, 1.61, 0.81, -2.82), 0, 0, -1, false);
+  for (let i = -2; i <= 2; i++) {
+    objects.push({ id: "captain-sofa-" + (i + 3), name: "Window sofa", seat: -halfPi, angle: halfPi,
+      description: "A deep blue cushion under the long viewport. The fabric is warm where the light falls across it.",
+      x: sofa.position.x - 0.29, y: 0.655, z: sofa.position.z - i * 1.02 * sofa.scale.x,
+      width: 1.017 * sofa.scale.x, height: 1.063, depth: 0.94 });
+  }
+  objects.push(
+    { id: "captain-table", name: "Tea table", description: "The small oval top fits a mug and a book, with very little room to spare.",
+      x: -2.508, y: 0.299, z: -4.142, width: 0.474, height: 0.598, depth: 0.641 },
+    { id: "captain-atlas", item: "book", name: "Field atlas", description: "A paper atlas of the Reach. Someone has marked the long return legs in pencil.",
+      x: -2.58, y: 0.618, z: -4.102, width: 0.21, height: 0.04, depth: 0.28, angle: halfPi },
+    { id: "captain-cup", item: "mug", name: "Visitor’s mug", description: "A small ceramic mug from the lounge. There’s a tiny maker’s mark under the handle.",
+      x: -2.337, y: 0.678, z: -4.177, width: 0.18, height: 0.16, depth: 0.15 },
+    { id: "captain-tree", item: "tree", name: "Orange tree", description: "A dwarf citrus tree beside the desk. The reservoir feeds the roots through a mat of fine fibers.",
+      x: -3.109, y: 1.3, z: -7.748, width: 1.6, height: 2.6, depth: 0.8, angle: 0.342 },
+    { id: "captain-door-tree", item: "tree", name: "Orange tree", description: "The little tree by the door leans toward the windows. Its waxy leaves smell faintly of citrus.",
+      x: 2.88, y: 1.3, z: -0.922, width: 1.6, height: 2.6, depth: 0.8, angle: -2.82 },
+  );
   const lamp = new T.PointLight(0xfff3d8, 7.7, 5.61);
   lamp.position.set(-0.55, 3.329, -5.196);
   m.root.add(lamp);
   return {
-    solids,
+    objects, solids,
     spots: [
       { id: "brief", x: desk.position.x, y: 1.648, z: desk.position.z + 0.172 },
       { id: "archive", x: corner.position.x - 0.25, y: 2.72, z: corner.position.z + 0.25 },

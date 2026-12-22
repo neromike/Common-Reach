@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { walkTo } from "./walking";
 
 function controls(page: Page) {
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
@@ -8,24 +9,40 @@ function controls(page: Page) {
 }
 
 test("walk, look and operate the nearest bridge console", async ({ page }) => {
+  const { button } = controls(page);
   await page.goto("./");
-  const marker = page.locator(".marker.near");
-  await expect(marker).toContainText("Science");
-  const start = await marker.getAttribute("style");
-  await page.keyboard.press("w");
-  await expect(marker).not.toHaveAttribute("style", start!);
-  await page.keyboard.press("r");
-  await expect(marker).toHaveAttribute("style", start!);
+  const port = page.locator(".marker.target-port");
+  await expect(port.locator(".waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(port.locator("small")).toHaveText(/\d+\.\d m/);
+  await expect(page.locator(".marker.near")).toHaveCount(0);
+  await expect(button("Use Science console")).toBeHidden();
+  for (const key of ["2", "f"]) await page.keyboard.press(key);
+  await expect(page.getByRole("main")).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("e");
+  await expect(page.getByRole("dialog", { name: "Inventory" })).toBeVisible();
+  await button("Close inventory").click();
+  const start = await port.getAttribute("style");
   await page.keyboard.press("ArrowRight");
-  await expect(marker).not.toHaveAttribute("style", start!);
+  await expect(port).not.toHaveAttribute("style", start!);
+  await page.keyboard.press("m");
+  await button("Forward left").click();
+  await expect(port.locator(".waypoint")).toBeVisible();
+  await walkTo(page, button("Use Science console"));
+  await expect(port).toHaveClass(/\bnear\b/);
   await page.keyboard.press("e");
   await expect(page.getByRole("heading", { name: "Science" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(marker).toBeVisible();
+  await expect(button("Use Science console")).toBeVisible();
+  // Recentring the view must leave the officer at the desk.
+  const facing = await port.getAttribute("style");
   await page.keyboard.press("r");
-  await page.keyboard.press("d");
-  await expect(marker).toContainText("Engineering");
-  await marker.click();
+  await expect(port).not.toHaveAttribute("style", facing!);
+  await expect(button("Use Science console")).toBeVisible();
+  await page.keyboard.press("m");
+  await button("Forward right").click();
+  await walkTo(page, button("Use Engineering console"));
+  await button("Use Engineering console").click();
   await expect(page.getByRole("heading", { name: "Power & cooling" })).toBeVisible();
 });
 
@@ -33,8 +50,9 @@ test("compare traces, resume mid-watch, publish and revisit the record", async (
   const { button, station, clock } = controls(page);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem("meridian.graphics", "off"));
   await page.goto("./");
-  await button("View briefing").click();
+  await expect(page.getByRole("navigation", { name: "Stations" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("12 m apart");
   await button("Open Science").click();
   await button("Run scan").click();
@@ -87,53 +105,46 @@ test.describe("phone bridge", () => {
   test("walk into the lift and use its panel on a narrow screen", async ({ page }) => {
     const { button } = controls(page);
     await page.goto("./");
-    await expect(button("Talk to Meridian")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".marker.target-port .waypoint")).toBeVisible({ timeout: 15000 });
     await button("Face lift").tap();
-    await expect(button("Call lift")).toBeVisible();
-    const pad = (await page.locator(".joystick").boundingBox())!;
-    const touch = await page.context().newCDPSession(page);
-    const point = { x: pad.x + pad.width / 2, y: pad.y + 12 };
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await expect(button("Choose deck")).toBeInViewport({ timeout: 20000 });
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(button("Call lift")).toBeHidden();
+    await walkTo(page, button("Choose deck"), true);
     await button("Choose deck").tap();
     await button("Your quarters").tap();
     await expect(button("Step out")).toBeInViewport({ timeout: 15000 });
     await button("Step out").tap();
-    await button("Recenter view").tap();
-    await button("Messages").tap();
-    await button("Back to your quarters").tap();
     await button("Deck directory").tap();
-    await button("Observation lounge").tap();
-    await expect(button("Telescope")).toBeInViewport();
+    const directory = page.getByRole("dialog", { name: "Deck directory" });
+    await expect(directory.getByRole("button", { name: "Observation lounge" })).toBeDisabled();
+    await directory.getByRole("button", { name: "Messages" }).tap();
+    await expect(page.locator(".marker.target-messages .waypoint")).toBeVisible();
+    await walkTo(page, button("Messages"), true);
+    await button("Messages").tap();
+    await expect(page.getByRole("main")).toContainText("12 m apart");
+    await button("Back to your quarters").tap();
+    await expect(button("Messages")).toBeInViewport();
   });
 
   test("walk with the touch pad, open Science and continue in terminal mode", async ({ page }) => {
     const { button, clock, station } = controls(page);
     await page.goto("./");
-    const marker = page.locator(".marker").filter({ has: button("Use Science console") });
-    await expect(marker).toBeVisible();
-    const initial = await marker.getAttribute("style");
-    const pad = (await page.locator(".joystick").boundingBox())!;
-    const touch = await page.context().newCDPSession(page);
-    const point = { x: pad.x + pad.width / 2, y: pad.y + 12 };
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await expect(marker).not.toHaveAttribute("style", initial!);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await button("Recenter view").tap();
-    await expect(marker).toHaveAttribute("style", initial!);
+    await expect(page.locator(".marker.target-port .waypoint")).toBeVisible({ timeout: 15000 });
+    await button("Deck directory").tap();
+    await button("Forward left").tap();
+    await walkTo(page, button("Use Science console"), true);
     await button("Use Science console").tap();
     await button("Run scan").tap();
     await clock("08:02");
     await expect(page.locator(".result")).toBeInViewport();
     await button("Compare traces").tap();
     await page.getByRole("textbox").fill("Check the reference.");
-    await station("Engineering");
-    await button("Isolate receiver").tap();
-    await clock("08:04");
+    await expect(page.getByRole("navigation", { name: "Stations" })).toBeHidden();
     await button("Pause").tap();
     await page.getByRole("checkbox", { name: "First-person bridge" }).uncheck();
     await button("Resume").tap();
+    await station("Engineering");
+    await button("Isolate receiver").tap();
+    await clock("08:04");
     await page.reload();
     await clock("08:04");
     await expect(page.locator("canvas")).toHaveCount(0);

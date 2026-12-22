@@ -2,11 +2,13 @@ import * as T from "three";
 import { amber, carpet, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
 import { aisle } from "./garden";
 import { decal, group, Model, texture } from "./model";
-import type { RoomPlan } from "./room";
+import { plant } from "./portable";
+import type { Prop, RoomPlan } from "./room";
 
 const marine = 0x374f70, woven = 0x516f91, apricot = 0xe4a672;
 const covers = [0xc86d52, marine, teal, apricot, 0x865b71, cream, 0x7295ae];
 const turn = Math.PI / 2;
+const nightstand = { x: -1.76, z: -0.585, width: 0.8, depth: 0.725 };
 
 function shadow(m: Model, parent: T.Group, x: number, z: number, w: number, d: number, opacity = 0.95) {
   m.pool(parent, 0, opacity, x, 0.013, z, w * 2, d * 2).rotation.x = -turn;
@@ -91,19 +93,10 @@ function shell(m: Model) {
   viewport(m);
 }
 
-function plant(m: Model, parent: T.Group, x: number, y: number, z: number, size: number) {
-  const pot = group(parent, x, y, z);
-  pot.scale.setScalar(size);
-  m.part(pot, ivory, 0, 0.125, 0, new T.CylinderGeometry(0.16, 0.115, 0.25, 18));
-  m.part(pot, slate, 0, 0.225, 0, new T.CylinderGeometry(0.165, 0.161, 0.041, 18));
-  m.part(pot, graphite, 0, 0.25, 0, new T.CylinderGeometry(0.148, 0.148, 0.015, 18));
-  const greens = [0x799438, 0x357047, 0xa7bb54, 0x58994f, 0x418552];
-  for (let i = 0; i < 19; i++) {
-    const leaf = group(pot, 0, 0.246, 0);
-    leaf.rotation.set(i / 13, 2.4 * i, 0, "YXZ");
-    const r = 0.31 - 0.006 * i + Math.sin(i * 7) * 0.04;
-    m.part(leaf, greens[i % greens.length], 0, r, 0, new T.SphereGeometry(1, 6, 5)).scale.set(0.071, r, 0.029);
-  }
+function succulent(id: string, x: number, base: number, z: number): Prop {
+  return { id: "quarters-plant-" + id, item: "plant", name: "Potted succulent",
+    description: "A cutting from the ship’s nursery. Each new leaf opens in the center of the rosette.",
+    x, y: base + 0.22, z, width: 0.42, height: 0.44, depth: 0.42 };
 }
 
 // Both lamps use an open annular diffuser. Keep the diffuser outside the
@@ -168,7 +161,7 @@ function bed(m: Model) {
   b.add(new T.Mesh(cloth, new T.MeshLambertMaterial({ map: coverlet(), side: T.DoubleSide })));
   m.box(b, woven, 0, 0.88, 0.774, 2.35, 0.22, 0.29, 0.107);
   m.box(b, cream, 0, 0.978, 0.78, 2.17, 0.031, 0.18, 0.015);
-  const stand = group(m.root, -1.76, 0, -0.2);
+  const stand = group(m.root, nightstand.x, 0, nightstand.z);
   shadow(m, stand, 0, 0, 0.92, 0.88);
   m.box(stand, graphite, 0, 0.34, 0, 0.735, 0.68, 0.64, 0.05);
   m.box(stand, ivory, 0, 0.72, 0, 0.8, 0.105, 0.725, 0.05);
@@ -218,7 +211,7 @@ function print(m: Model, parent: T.Group, x: number, y: number, z: number, width
   decal(parent, canvas, x, y, z + 0.038, width, width * 2 / 3);
 }
 
-function desk(m: Model) {
+function desk(m: Model, objects: Prop[]) {
   const d = group(m.root, 3.4, 0, 0.15);
   d.rotation.y = -0.22;
   shadow(m, d, 0, 0, 2.9, 1.6, 0.61);
@@ -226,7 +219,7 @@ function desk(m: Model) {
   m.box(ledge, ivory, 0, 0, 0, 1.797, 0.091, 0.448, 0.038);
   m.strip(ledge, light, 0, -0.052, 0.098, 1.636, 0.02, 0.042);
   m.pool(ledge, light, 0.33, 0, -0.096, -0.21, 2.88, 1.36);
-  plant(m, ledge, 0.53, 0.045, 0.042, 0.798);
+  objects.push(succulent("ledge", ledge.position.x + 0.53, 2.566, ledge.position.z + 0.042));
   for (let i = 0; i < 8; i++) {
     const h = 0.367 + Math.cos(i * 34) * 0.05;
     m.box(ledge, covers[i % covers.length], i * 0.078 - 0.701, h / 2 + 0.046, 0, 0.075, h, 0.262);
@@ -272,10 +265,6 @@ function desk(m: Model) {
   m.part(model, 0x4495b8, 0, 0, 0, new T.SphereGeometry(0.166, 24, 16));
   m.part(model, silver, 0, 0, 0, new T.TorusGeometry(0.216, 0.013, 6, 36)).rotation.y = 0.55;
   m.part(model, cream, 0, 0, 0, new T.TorusGeometry(0.168, 0.009, 6, 32)).rotation.set(1.52, 0.37, 0);
-  const mug = group(d, 0.757, 0.862, 0.275);
-  m.part(mug, apricot, 0, 0.087, 0, new T.CylinderGeometry(0.079, 0.068, 0.174, 18));
-  m.part(mug, 0x40271e, 0, 0.174, 0, new T.CylinderGeometry(0.069, 0.069, 0.004, 18));
-  m.part(mug, apricot, 0.086, 0.093, 0, new T.TorusGeometry(0.043, 0.011, 6, 16));
   const photo = group(d, 0.858, 1.018, -0.178);
   photo.rotation.set(-0.22, -0.48, 0);
   print(m, photo, 0, 0, 0, 0.4, true);
@@ -292,9 +281,29 @@ function desk(m: Model) {
   m.box(back, marine, 0, 0.046, -0.051, 0.756, 0.659, 0.15, 0.074);
   m.box(back, slate, 0, 0.193, 0.119, 0.34, 0.067, 0.019, 0.009);
   m.strip(back, cyan, 0, 0.193, 0.132, 0.208, 0.013, 0.004);
+
+  // Convert desk accessories from their angled work surface to room coordinates.
+  const onDesk = (x: number, z: number) => {
+    const v = d.localToWorld(new T.Vector3(x, 0, z));
+    return { x: v.x, z: v.z, angle: d.rotation.y };
+  };
+  objects.push(
+    { id: "quarters-desk", action: "messages", name: "Writing desk", description: "A soft blue mat muffles the keyboard. A single cable runs through the back of the desk to the message terminal.",
+      ...onDesk(0, 0), y: 0.431, width: 2.69, height: 0.862, depth: 1.063 },
+    { id: "quarters-chair", seat: d.rotation.y, angle: chair.rotation.y, name: "Desk chair", description: "The chair turns on a single post. The blue light on the back makes it easy to find in low light.",
+      x: chair.position.x, y: 0.62, z: chair.position.z, width: 0.81, height: 1.24, depth: 0.854 },
+    { id: "quarters-mug", item: "mug", name: "Tea mug", description: "The glaze is still warm. You can smell citrus peel in the tea.",
+      ...onDesk(0.757, 0.275), y: 0.942, width: 0.18, height: 0.16, depth: 0.15 },
+    { id: "quarters-globe", name: "Desktop globe", description: "A silver hoop follows the tilted axis of a blue world. Its equator is a finer band of pale enamel.",
+      ...onDesk(-0.957, -0.125), y: 1.135, width: 0.446, height: 0.547, depth: 0.367 },
+    { id: "quarters-postcard", name: "Postcard from home", description: "The same mountains as the print above the bed, a few hours later. The last sunlight has left the water.",
+      ...onDesk(0.858, -0.178), angle: d.rotation.y + photo.rotation.y, y: 1.018, width: 0.454, height: 0.32, depth: 0.125 },
+    { id: "quarters-reference", name: "Reference shelf", description: "The jackets are sun-bleached on one edge. These books have spent a long time next to a window.",
+      x: 3.61, y: 2.75, z: -1.035, width: 0.627, height: 0.397, depth: 0.263 },
+  );
 }
 
-function library(m: Model) {
+function library(m: Model, objects: Prop[]) {
   const shelf = group(m.root, 4.98, 0, 4.15);
   shelf.rotation.y = -turn;
   shadow(m, shelf, 0, 0, 3.5, 1.19);
@@ -313,7 +322,7 @@ function library(m: Model) {
         m.part(globe, silver, 0, 0, 0, new T.CylinderGeometry(0.32, 0.32, 0.014, 42)).rotation.z = 0.39;
         m.part(globe, graphite, 0, -0.213, 0, new T.CylinderGeometry(0.05, 0.112, 0.091, 16));
       } else if ((i + row) % 4 === 2) {
-        plant(m, shelf, x, y, 0.139, 0.52);
+        objects.push(succulent("shelf-" + (i + 1), shelf.position.x - 0.139, y + 0.001, shelf.position.z + x));
       } else {
         for (let j = 0; j < 12; j++) {
           const n = j * 3 + row * 2 + i + 1;
@@ -385,7 +394,6 @@ function aft(m: Model) {
   });
   m.box(dresser, graphite, 0, 2.24, -0.426, 2.519, 1.481, 0.085, 0.038);
   decal(dresser, chart, 0, 2.24, -0.382, 2.374, 1.357);
-  plant(m, dresser, -1, 1.107, 0, 1.08);
   for (let i = 0; i < 4; i++) {
     const book = group(dresser, 0.812, 1.143 + i * 0.071, 0.032);
     book.rotation.y = Math.sin(i * 7.1) * 0.43;
@@ -404,24 +412,64 @@ function aft(m: Model) {
 }
 
 export function quarters(m: Model): RoomPlan {
+  const objects: Prop[] = [
+    { id: "quarters-bed", name: "Berth", description: "The quilt follows the contours of a mountain range. A few ridges have flattened where you usually sleep.",
+      x: -3.55, y: 0.49, z: 0.71, width: 2.53, height: 0.98, depth: 3.22 },
+    { id: "quarters-pillows", name: "Pillows", description: "Two pale pillows prop up a striped cushion. The piping along one edge has been stitched back by hand.",
+      x: -3.55, y: 1.139, z: -0.364, width: 2.11, height: 0.42, depth: 0.96 },
+    { id: "quarters-print", name: "Sunset print", description: "A low sun lays a gold path across the water. The postcard on your desk shows this same stretch of coast after dark.",
+      x: -3.944, y: 2.36, z: -1.21, width: 1.778, height: 1.245, depth: 0.078 },
+    { id: "quarters-stand", name: "Nightstand", description: "The drawer pulls sit flush with the front. A tiny catch holds each drawer shut when the ship changes course.",
+      ...nightstand, y: 0.387, height: 0.773 },
+    { id: "quarters-lamp", action: "lights", name: "Bedside lamp", description: "This ring and the one above the reading chair share a dimmer. A warm setting keeps the light off the viewport.",
+      x: nightstand.x, y: 1.198, z: nightstand.z, width: 0.553, height: 0.851, depth: 0.41 },
+    { id: "quarters-shoes", name: "Deck shoes", description: "One shoe landed a little farther from the bed. Pale streaks on the soles show where you scuffed a threshold.",
+      x: -2.05, y: 0.065, z: 1.11, width: 0.42, height: 0.13, depth: 0.48, angle: -0.39 },
+    { id: "quarters-window", name: "Viewport", description: "The thick rim cuts down reflections. You can follow the bright arc of the rings almost to the edge of the glass.",
+      x: 0, y: 1.88, z: -1.31, width: 5.63, height: 2.92, depth: 0.116 },
+    { id: "quarters-window-pot", name: "Window planter", description: "The strongest leaves point toward the viewport. The pot sits in a shallow socket in the deck.",
+      x: 1.98, y: 0.58, z: -0.645, width: 0.777, height: 1.16, depth: 0.777 },
+    { id: "quarters-shelves", action: "records", name: "Personal records", description: "A row of slim volumes for each survey. The index on the shelf brings up your reports, notes and saved measurements.",
+      x: 5.015, y: 1.43, z: 4.15, width: 3.492, height: 2.86, depth: 0.53, angle: -turn },
+    { id: "quarters-caelus", name: "Enamel model of Caelus", description: "The silversmith fitted a single tilted disc around the globe. Up close, fine grooves divide the rings.",
+      x: 4.866, y: 1.484, z: 4.15, width: 0.637, height: 0.446, depth: 0.637, action: "records" },
+    { id: "quarters-locker", name: "Wardrobe", description: "The four doors have individual seals. A faint draft carries the smell of clean laundry through the vents.",
+      x: -4.76, y: 1.446, z: 7.62, width: 1.05, height: 2.892, depth: 3.58 },
+    { id: "quarters-dresser", name: "Dresser", description: "The top drawers are shallow enough for gloves and folded scarves. The bottom pair take a whole set of duty clothes.",
+      x: -4.91, y: 0.553, z: 3.95, width: 0.788, height: 1.106, depth: 2.845 },
+    { id: "quarters-chart", name: "Star chart", description: "Two hemispheres of a familiar night sky. Gold dots mark the stars bright enough to steer by from the ground.",
+      x: -5.336, y: 2.24, z: 3.95, width: 0.094, height: 1.481, depth: 2.519 },
+    { id: "quarters-volumes", name: "Survey volumes", description: "Four heavy bindings, each a different color. Paper tabs stick out between the plates.",
+      x: -4.878, y: 1.25, z: 3.138, width: 0.489, height: 0.286, depth: 0.41 },
+    { id: "quarters-atlas", item: "book", name: "Field atlas", description: "A slim field edition of the survey atlas. The pages fall open at the rings of Caelus.",
+      x: -4.789, y: 1.126, z: 3.935, width: 0.21, height: 0.04, depth: 0.28, angle: turn - 0.16 },
+    succulent("dresser", -4.84, 1.106, 4.95),
+    { id: "quarters-armchair", name: "Reading chair", description: "The seat has a deep hollow and a soft cushion. The lamp sits just behind your right shoulder.",
+      x: 3.05, y: 0.726, z: 7.33, width: 1.65, height: 1.452, depth: 1.57, angle: -2.43, seat: Math.PI - 2.43 },
+    { id: "quarters-reading-light", name: "Reading lamp", action: "lights", description: "The diffuser spreads a soft circle of light across the chair. Its color follows the bedside lamp.",
+      x: 4.324, y: 0.98, z: 6.773, width: 0.54, height: 1.96, depth: 0.52 },
+    { id: "quarters-corner-pot", name: "Corner planter", description: "The nursery’s oldest succulent in a deck-mounted pot. Its leaves curl outward in a broad spiral.",
+      x: 4.56, y: 0.95, z: 8.86, width: 1.177, height: 1.9, depth: 1.177 },
+  ];
   shell(m);
   bed(m);
-  desk(m);
-  library(m);
+  desk(m, objects);
+  library(m, objects);
   aft(m);
   print(m, m.root, -3.944, 2.36, -1.21, 1.57);
   plant(m, m.root, 1.98, 0, -0.645, 1.29);
-  const bedside = ringLight(m, -1.76, -0.2, 0.773, 0.572);
+  const bedside = ringLight(m, nightstand.x, nightstand.z, 0.773, 0.572);
   const reading = ringLight(m, 4.324, 6.773, 0, 1.68);
   return {
+    objects,
     spots: [
-      { id: "lights", x: -1.76, y: 1.68, z: -0.2 },
+      { id: "lights", x: nightstand.x, y: 1.68, z: nightstand.z },
       { id: "messages", x: 3.31, y: 1.82, z: 0.04 },
       { id: "records", x: 4.57, y: 1.72, z: 4.15 },
     ],
     solids: [
       { x: -3.55, z: 0.71, width: 2.53, depth: 3.22 },
-      { x: -1.76, z: -0.2, width: 0.8, depth: 0.725 },
+      nightstand,
       { x: 3.4, z: 0.15, width: 2.69, depth: 1.07, angle: -0.22 },
       { x: 3.04, z: 1.34, width: 0.81, depth: 0.854, angle: -0.51 },
       { x: 1.98, z: -0.645, width: 0.43, depth: 0.43 },

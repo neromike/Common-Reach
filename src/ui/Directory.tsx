@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
 import { activities, rooms, roomList, type Activity, type Meal, type Room } from "../bridge/room";
+import { places, positions } from "../bridge/consoles";
 import { Icon, type IconName } from "./Icon";
 import { useGame } from "./navigation";
 import "./directory.css";
 
 const decks: Record<Room, { icon: IconName; description: string; actions: Activity[] }> = {
-  bridge: { icon: "bridge", description: "Watch stations · Captain’s room", actions: ["plot", "systems", "brief", "archive"] },
-  workroom: { icon: "engineering", description: "Receiver · Scout · Manuals", actions: ["receiver", "scout", "manual"] },
-  quarters: { icon: "quarters", description: "Messages · Records · Lighting", actions: ["messages", "records", "lights"] },
-  lounge: { icon: "tea", description: "Crew table · Galley · Observation", actions: ["meal", "fabricator", "observe"] },
+  bridge: { icon: "bridge", description: "Forward · Watch stations · Captain’s room", actions: ["plot", "systems", "brief", "archive"] },
+  workroom: { icon: "engineering", description: "Aft port · Receiver · Scout · Manual", actions: ["receiver", "scout", "manual"] },
+  quarters: { icon: "quarters", description: "Starboard · Messages · Records · Lights", actions: ["messages", "records", "lights"] },
+  lounge: { icon: "tea", description: "Port bow · Perihelion café · Telescope", actions: ["meal", "fabricator", "observe"] },
 };
 
 export const activityIcons: Record<Activity, IconName> = {
@@ -32,28 +33,38 @@ export function activityName(id: Activity, evening: boolean, complete: boolean) 
 
 function DeckList() {
   const { travel, view } = useGame();
-  const { home, panel, visit, interact } = travel;
-  const here = rooms[home.room];
+  const { home, graphics, panel, selectDeck, interact, face } = travel;
+  const location = graphics ? home.room : travel.browse;
+  const here = rooms[location];
   const lift = panel === "lift";
+  const guide = graphics && !lift;
   return <>
     <h2>{lift ? "Select a deck" : "Deck directory"}</h2>
     <div className="deck-list">
       {roomList.map(id => {
-        const current = id === home.room;
+        const current = id === location;
         const { deck, name } = rooms[id];
-        return <button key={id} aria-current={current ? "location" : undefined} disabled={current && lift}
-          aria-label={name} onClick={() => visit(id)}>
+        return <button key={id} aria-current={current ? "location" : undefined} disabled={guide || (current && lift)}
+          aria-label={name} onClick={() => selectDeck(id)}>
           <span className="deck-index">{deck}</span>
           <Icon name={decks[id].icon} />
           <span className="deck-description"><strong>{name}</strong><small>{decks[id].description}</small></span>
-          {current ? <span className="here">Here</span> : <Icon name="arrow" />}
+          {current ? <span className="here">{graphics ? "Here" : "Open"}</span> : !guide && <Icon name="arrow" />}
         </button>;
       })}
     </div>
+    {guide && <p>Press L to face the turbolift. Walk inside to change decks. Choose a landmark below to turn toward it, then walk closer to use it.</p>}
     {lift ? <p>Choose a destination or press 1–4. When the doors open, walk out or choose Step out.</p> :
       <div className="deck-actions">
-        <div className="eyebrow">{home.room === "bridge" ? "Bridge & captain’s room" : "In " + here.name.toLowerCase()}</div>
-        {decks[home.room].actions.map(id => <button key={id} onClick={() => interact(id)}>
+        <div className="eyebrow">{guide ? "Face a landmark" : here.name}</div>
+        {guide && <>
+          <button onClick={() => face("lift")}><Icon name="lift" />Turbolift</button>
+          {location === "bridge" && <>
+            {positions.map(id => <button key={id} onClick={() => face(id)}>{places[id]}</button>)}
+            <button onClick={() => face("computer")}><Icon name="computer" />Meridian</button>
+          </>}
+        </>}
+        {decks[location].actions.map(id => <button key={id} onClick={() => guide ? face(id) : interact(id)}>
           <Icon name={activityIcons[id]} />{activityName(id, home.evening, !!view.outcome)}
         </button>)}
       </div>}
@@ -98,17 +109,17 @@ export function Directory() {
   return <dialog className="directory" aria-label={label} ref={ref} onCancel={() => show(null)}
     onKeyDown={e => {
       if (!deckList || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-      const id = roomList[Number(e.key) - 1];
+      const id = travel.graphics && panel !== "lift" ? undefined : roomList[Number(e.key) - 1];
       if (e.code === "KeyM" || id) {
         e.stopPropagation();
         e.preventDefault();
-        if (id && !(panel === "lift" && id === travel.home.room)) travel.visit(id);
+        if (id && !(panel === "lift" && id === travel.home.room)) travel.selectDeck(id);
         else if (!id) show(null);
       }
     }}>
     <div className="eyebrow">
       <Icon name={panel === "lift" ? "lift" : "directory"} />
-      Meridian · {panel === "directory" ? "Deck " + rooms[travel.home.room].deck : label}
+      Meridian · {panel === "directory" ? "Deck " + rooms[travel.graphics ? travel.home.room : travel.browse].deck : label}
       <button aria-label="Close" onClick={() => show(null)}><Icon name="close" /></button>
     </div>
     {deckList ? <DeckList /> : panel === "fabricator" ? <Fabricator /> : <Observation />}

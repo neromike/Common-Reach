@@ -1,4 +1,7 @@
 const drawings = {
+  bag: "M8 5V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1M4 9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h16M9 13v3",
+  seat: "M5 12V5q0-2 2-2h10q2 0 2 2v7M4 17h16v-6h-3v3H7v-3H4zM6 17v4m12-4v4",
+  inspect: "M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0zm-2 5 6 6",
   directory: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   quarters: "M3 4v16m0-4h18v4M3 12h18v4M5 9h4v3H5zm6 3V7h6a4 4 0 0 1 4 4v1",
   lights: "M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 1 1 14 0c0 4-4 4-4 7Z",

@@ -6,28 +6,30 @@ export const graphite = 0x182432, slate = 0x415369, silver = 0x9eafb9;
 export const teal = 0x176777, cyan = 0x66f2ff, light = 0xf2fbff, amber = 0xffb465;
 
 export function carpet(m: Model, x: number, z: number, width: number, depth: number) {
-  // Short alternating loops of pile, tiled at a constant physical scale.
-  const map = texture(512, 512, c => {
+  // One uninterrupted inlay per room. Long flowing contours carry across
+  // the width of the deck, with individual fibres visible at foot level.
+  const map = texture(1024, 1024, c => {
     let seed = 525;
     const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const pixels = c.createImageData(512, 512);
-    for (let v = 0; v < 512; v++) {
-      for (let u = 0; u < 512; u++) {
-        const alternate = (v < 256) !== (u < 256);
-        const pile = ((alternate ? v : u) % 4) * 3;
-        const seam = u % 256 < 2 || v % 256 < 2;
-        const value = 182 + noise() * 31 - pile - (seam ? 20 : alternate ? 5 : 0);
-        const offset = (v * 512 + u) * 4;
-        pixels.data[offset] = value;
-        pixels.data[offset + 1] = value + 3;
-        pixels.data[offset + 2] = value + 6;
+    const pixels = c.createImageData(1024, 1024);
+    for (let v = 0; v < 1024; v++) {
+      const d = v * depth / 1024;
+      const swell = 1.22 * Math.sin(0.64 * d) + 0.56 * Math.cos(d * 1.23);
+      for (let u = 0; u < 1024; u++) {
+        const x = (u / 1024 - 0.5) * width;
+        const flow = x * 1.13 + swell + 0.79 * Math.sin(x * 0.92 + d * 0.59);
+        const band = Math.cos(flow) + 0.28 * Math.sin(d * 1.26 - x * 0.5);
+        const linen = band > 0.21 || (band > -0.085 && band < -0.014);
+        const pile = noise() * 30 - 16 + (u % 2) * 3;
+        const offset = (v * 1024 + u) * 4;
+        pixels.data[offset] = (linen ? 225 : 139) + pile;
+        pixels.data[offset + 1] = (linen ? 215 : 146) + pile;
+        pixels.data[offset + 2] = (linen ? 196 : 153) + pile;
         pixels.data[offset + 3] = 255;
       }
     }
     c.putImageData(pixels, 0, 0);
   });
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(width / 2.4, depth / 2.4);
   // Fade the light where the carpet meets the wall without a shadow pass.
   const plane = new T.PlaneGeometry(width, depth, Math.ceil(width * 2), Math.ceil(depth * 2));
   const points = plane.attributes.position;

@@ -44,8 +44,8 @@ export function Engineering() {
         <Go page="evidence">Review traces</Go>
       </section>}
       <Advice officer={1} />
-      {travel.graphics && <button className="link" onClick={() => travel.visit("workroom")}>
-        <Icon name="directory" />Explore workroom</button>}
+      {travel.graphics && <button className="link" onClick={() => travel.show("directory")}>
+        <Icon name="directory" />Find Engineering on Deck 02</button>}
     </div>
   </div>;
 }
