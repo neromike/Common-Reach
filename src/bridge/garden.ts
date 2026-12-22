@@ -24,7 +24,7 @@ function leafSurface() {
   return geo;
 }
 
-function planting(m: Model) {
+export function planting(m: Model) {
   const blade = leafSurface();
   function leaves(parent: T.Group, at: T.Vector3, count: number, size: number, angle: number) {
     for (let i = 0; i < count; i++) {
@@ -106,7 +106,7 @@ function lamp(m: Model, wall: T.Group) {
   m.pool(base, amber, 0.22, 0, 0.017, 0, 2.1, 2.1).rotation.x = -Math.PI / 2;
 }
 
-function windowSeat(m: Model, wall: T.Group, side: number) {
+export function windowSeat(m: Model, wall: T.Group, side: number) {
   const cloth = side > 0 ? 0x357c77 : 0xbb5839;
   const trim = side > 0 ? 0x194e50 : 0x863a28;
   m.pool(wall, 0, 1, 0, 0.012, -0.3, 10, 2.6).rotation.x = -Math.PI / 2;
@@ -137,7 +137,7 @@ function windowSeat(m: Model, wall: T.Group, side: number) {
   }
 }
 
-function teaTable(m: Model, wall: T.Group) {
+export function teaTable(m: Model, wall: T.Group) {
   const table = group(wall, 0.72, 0, 0.53);
   m.pool(table, 0, 0.93, 0, 0.014, 0, 1.07, 1.07).rotation.x = -Math.PI / 2;
   m.part(table, oak, 0, 0.29, 0, new T.CylinderGeometry(0.088, 0.206, 0.58, 24));

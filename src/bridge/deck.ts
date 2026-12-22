@@ -2,10 +2,13 @@ import * as T from "three";
 import { consoleDesk, instrument, type Readouts } from "./instruments";
 import { decal, group, Model } from "./model";
 import { interior, cream, walnut, oak, light, linen } from "./interior";
-import { astrolabe } from "./astrolabe";
+import { workroom } from "./workroom";
+import { quarters } from "./quarters";
+import { lounge } from "./lounge";
+import type { Room, RoomPlan } from "./room";
 import { furnish } from "./garden";
 import { buildLift } from "./lift";
-import { lift } from "./locations";
+import { lift, walkArea, bridgeArea } from "./locations";
 import { positions } from "./consoles";
 
 function wallStation(m: Model, aft: T.Group, side: number) {
@@ -46,21 +49,32 @@ function wallStation(m: Model, aft: T.Group, side: number) {
   return { display, anchor: group(bay, 0, 0.59, 0.21), update: face.update };
 }
 
-export function buildDeck() {
+const builders = { workroom, quarters, lounge };
+
+export function buildRoom(id: Room) {
   const m = new Model();
-  interior(m);
-  furnish(m);
-  const computer = astrolabe(m);
   const aft = group(m.root, 0, 0, lift.z);
   aft.rotation.y = Math.PI;
-  const elevator = buildLift(m, aft);
+  const elevator = buildLift(m, aft, id);
+  const area = id === "bridge" ? bridge(m, aft) : builders[id](m);
+  const anchors = "anchors" in area ? area.anchors : [];
+  const plan: RoomPlan = area;
+  return {
+    id, deck: m.bake(), anchors, elevator, plan,
+    collision: id === "bridge" ? bridgeArea : walkArea(id, plan.solids),
+  };
+}
+
+function bridge(m: Model, aft: T.Group) {
+  interior(m);
+  furnish(m);
   const desks = {
     port: consoleDesk(m, -1), starboard: consoleDesk(m, 1),
     aftLeft: wallStation(m, aft, -1), aftRight: wallStation(m, aft, 1),
   };
   const anchors = positions.map(id => ({ id, point: desks[id].anchor, display: desks[id].display }));
   return {
-    deck: m.bake(), anchors, computer, elevator,
+    solids: [], spots: [], anchors,
     update(data: Readouts) {
       for (const id of positions) desks[id].update(data);
     },

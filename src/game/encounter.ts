@@ -49,7 +49,7 @@ export function briefing(state: Campaign) {
   return `${scenario(state.watch).opening} ${traffic}`;
 }
 
-export const breakfast = "Over toast, Imani points out a moon tracing a thin shadow on the rings. “An eclipse every breakfast. I’ll miss this orbit.”";
+export const breakfast = "Over breakfast, Imani points out a moon tracing a thin shadow on the rings. “An eclipse every breakfast. I’ll miss this orbit.”";
 
 export function crew(state: Campaign, analysis: Analysis) {
   let advice = "Compare Kepler’s range trace with a passive optical track. If the probe moved, both should see it.";

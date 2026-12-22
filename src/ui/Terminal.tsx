@@ -4,7 +4,7 @@ import { useGame, number } from "./navigation";
 import { Advice, Go, Operation } from "./Shared";
 
 function Briefing() {
-  const { view, openSurvey } = useGame();
+  const { view, openSurvey, travel } = useGame();
   return <div className="columns">
     <div className="stack">
       <section>
@@ -23,7 +23,8 @@ function Briefing() {
         <div className="eyebrow">Ship directory</div>
         <div className="button-row">
           <Go page="operations" icon="engineering">Operations</Go>
-          <Go page="lounge" icon="tea">Visit lounge</Go>
+          <button className="link" onClick={() => travel.show("directory")}><Icon name="directory" />Explore decks</button>
+          <Go page="lounge" icon="tea">Crew table</Go>
           <button className="link" onClick={openSurvey}><Icon name="survey" />Orbital survey</button>
         </div>
       </section>
@@ -77,12 +78,14 @@ function Manual() {
 }
 
 function Lounge() {
-  const { view, go, pending, send } = useGame();
+  const { view, go, pending, send, travel } = useGame();
   const breakfast = view.actions.find(a => a.id === "breakfast")!;
   return <div className="lounge">
     <img src="./lounge.svg" alt="Two cups by a quiet window overlooking the rings of Caelus" />
     <section>
       <div className="eyebrow">Observation lounge · Deck 04</div>
+      {travel.graphics && <button className="link" onClick={() => travel.visit("lounge")}>
+        <Icon name="directory" />Explore lounge</button>}
       <h2>{view.outcome ? "A seat by the window" : "Morning over Caelus"}</h2>
       {view.outcome ? <>
         <p className="lead">{view.outcome.conversation}</p>

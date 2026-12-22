@@ -60,7 +60,9 @@ test("traffic answers respect delays and a missed departure", () => {
 
 test("bridge questions offer directions and non-destructive shortcuts", () => {
   const view = project(createCampaign());
-  expect(answerComputer(view, "Where’s the lift?").station).toBe("lounge");
+  expect(answerComputer(view, "Where’s the lift?").station).toBe("directory");
+  expect(answerComputer(view, "Where is the workroom?").text).toContain("Deck 02");
+  expect(answerComputer(view, "Where are my quarters?").text).toContain("Deck 03");
   expect(answerComputer(view, "How do I reassign a workstation?").text).toContain("press F");
   expect(answerComputer(view, "Who are you?").text).toContain("Meridian");
   expect(answerComputer(view, "Hello, Meridian. Open tactical.").station).toBe("tactical");

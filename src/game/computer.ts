@@ -2,7 +2,7 @@ import type { View } from "./types";
 
 // Meridian can point an officer to an instrument, but never issues orders.
 // The only source of answers is the same public view the officer can inspect.
-type Station = "briefing" | "scan" | "evidence" | "hypotheses" | "receiver"
+type Station = "directory" | "briefing" | "scan" | "evidence" | "hypotheses" | "receiver"
   | "operations" | "tactical" | "command" | "guide" | "log" | "library" | "lounge";
 
 export interface Reply {
@@ -55,8 +55,14 @@ function analysis(view: View, question: string): Reply {
 export function answerComputer(view: View, input: string): Reply {
   const q = input.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const latest = view.evidence.at(-1)!;
-  if (/\b(lift|elevator|deck 4|deck 04|find the lounge|get to the lounge|where( is|s) the lounge)\b/.test(q)) {
-    return { text: "Face away from the planet. The lift is between the two aft screens. Walk up and the doors will open. Inside, use the panel or press E for the lounge on Deck 04.", station: "lounge" };
+  if (/\b(lift|elevator|decks?|directory|ship map|find the lounge|get to the lounge|where( is|s) the lounge)\b/.test(q)) {
+    return { text: "Press L to face the lift. Walk inside and press E to choose a deck. The bridge is on Deck 01, engineering on 02, your quarters on 03 and the lounge on Deck 04. M opens the directory from anywhere.", station: "directory" };
+  }
+  if (/\b(quarters|my room|cabin|bedroom|lighting|my messages)\b/.test(q)) {
+    return { text: "Your quarters are on Deck 03. Read messages at the desk, open your records on the shelf or change the lighting at your bedside.", station: "directory" };
+  }
+  if (/\b(workroom|workshop|where( is|s) engineering|scout bay)\b/.test(q)) {
+    return { text: "The engineering workroom is on Deck 02. The receiver is straight ahead as you leave the lift. The field manual is on the left and the scout bay on the right.", station: "directory" };
   }
   if (/\b(configure|reassign|customize|work ?stations?|consoles?|change stations?)\b/.test(q)) {
     return { text: "Each of the four consoles can do a different job. Use the settings icon beside its label, or stand nearby and press F to choose a station." };
@@ -119,7 +125,7 @@ export function answerComputer(view: View, input: string): Reply {
     return { text: "Look between the desks toward the forward window. When I speak, you’ll see the rings above the pedestal light up. Press C to call me." };
   }
   if (/\b(bridge|tour|show me around|where can i go|what is this place)\b/.test(q)) {
-    return { text: "Our four bridge desks can take you to any station. I’m by the forward window. Walk aft to catch the lift for the lounge.", station: "guide" };
+    return { text: "Our four bridge desks can take you to any station. I’m by the forward window. Use the aft lift or press M to visit engineering, your quarters and the observation lounge.", station: "directory" };
   }
   if (/\b(who am i|my job|my role)\b/.test(q)) {
     return { text: "You’re the officer on watch aboard Meridian. I can bring you the evidence. You decide what to tell Kepler.", station: "briefing" };

@@ -7,7 +7,7 @@ export const ochre = 0xd09254, linen = 0xecd5ab, light = 0xffdfa2;
 
 // A staggered oak floor with long, slightly wavy grain and a darker perimeter.
 // Generate it once per room rather than adding thousands of plank meshes.
-function floorMap() {
+export function floorMap() {
   return texture(1536, 1536, c => {
     let seed = 709;
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;

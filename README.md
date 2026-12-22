@@ -15,24 +15,36 @@ The ship clock advances by the displayed cost of each operation. Reading, walkin
 
 | Control | Action |
 | --- | --- |
-| WASD or touch pad | Walk on the bridge |
+| WASD or touch pad | Walk around the current deck |
 | Drag or arrow keys | Look around |
-| E or a label | Use the nearest marked console, talk to Meridian or ride the lift |
+| E or a label | Use nearby equipment, talk to Meridian or operate the lift |
+| M or Decks | Open the deck directory. Choose a room or press 1–4 while the directory is open |
 | F or the sliders beside a label | Assign an application to a workstation |
 | L or the lift icon | Turn toward the lift. Walk up to open the doors and step inside |
 | C or the glowing rings | Talk to Meridian |
-| R | Return to the starting viewpoint |
+| R | Recenter in this room |
 | Dock or 1–6 | Bridge, Science, Engineering, Terminal, Command, Tactical |
-| Esc | Leave a station or pause |
-| Pause button | Save, resume or turn off the 3D bridge |
+| Esc | Close a panel, return from a station to your room, or pause |
+| Pause button | Save, resume or turn off first-person mode |
 
 Each of the four desks can open **Science**, **Engineering**, **Command**, **Tactical**, **Operations**, **Terminal**, **Orbital survey** or the **Ship computer**. The screens update in place. This browser remembers the layout across watches. In Tactical, track the probe, change bearing, deploy the scout or ask for more time. Review the departure decision in Command.
 
 **Meridian** answers typed questions about the current watch using local, authored responses and the same readings you can see. Try “What did the latest scan show?” or “How much time do we have?” The rings light up as Meridian replies. Use the speaker to hear replies where supported. Voice input is optional and asks before starting the microphone for one question. Your browser may send audio to its speech service. Closing the computer clears the conversation.
 
-The aft lift takes you to the illustrated observation lounge on Deck 04. Press **E** inside or choose **Travel to lounge**. Return to the bridge to step back out of the cabin.
+## Explore Meridian
 
-Walking is optional. The entire investigation works through the dock in portrait or landscape, including when WebGL 2 is unavailable. The separate [orbital survey](survey.html) requires WebGL 2 and is available through Terminal, Pause or the aft right console in the default layout. Drag to orbit, scroll or pinch to zoom and use the chevrons to switch worlds.
+To ride the lift, face aft with **L**, walk in and use **E** or **Choose deck**. Select a destination. When the doors open, walk forward or choose **Step out**. The lift connects four separate first-person spaces. Use **Decks** anywhere to go directly to a room or use its facilities.
+
+| Deck | Room | Things to do |
+| --- | --- | --- |
+| 01 | Bridge | Configure consoles, operate the watch stations and talk to Meridian. |
+| 02 | Engineering workroom | Check live heat and clock settings, isolate the receiver, launch a scout or read the field manual. |
+| 03 | Your quarters | Change the bedside lighting, read messages at the desk and open your records at the bookshelf. |
+| 04 | Observation lounge | Choose a serving for two at the fabricator, join the crew at the table or look through the telescope. |
+
+The browser remembers the last deck, cabin lighting and table setting. Reloading starts you at a clear viewpoint in that room. Walking, riding the lift and choosing food take no watch time. Breakfast with Imani takes the five minutes shown on the action.
+
+Walking is optional. The entire investigation works through the dock in portrait or landscape, including when WebGL 2 is unavailable. The separate [orbital survey](survey.html) requires WebGL 2 and is available through the lounge telescope, Terminal, Pause or the aft right console in the default layout. Drag to orbit, scroll or pinch to zoom and use the chevrons to switch worlds.
 
 ## Saves and offline play
 
@@ -53,11 +65,15 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev` and open the local URL 
 | [src/game](src/game) | Pure TypeScript rules, encounter content, evidence, clock, commands and player projections |
 | [src/session](src/session) | Authoritative worker, serialized requests, versioned IndexedDB checkpoints and offline lifecycle |
 | [src/ui](src/ui) | React stations, navigation, chart, notebook, controls and browser lifecycle |
-| [src/bridge](src/bridge) | Three.js geometry, camera, input, collision and projected markers |
+| [src/bridge](src/bridge) | Three.js room builders, shared camera, lift, collision and projected interactions |
 | [src/planets.ts](src/planets.ts) | Shared shaders and planet models used by the bridge and the standalone survey |
 | [tests](tests) | Headless domain tests, persistence, browser playthroughs, survey and offline checks |
 
-Keep the domain independent of browser, UI and renderer code. Both navigation paths open the same stations. Station components read a `View` and send a `Command` through the session. Only the simulation worker reads or changes the campaign. The renderer receives a small set of public readouts. Camera pose and conversation history are transient. Workstation assignments are local preferences separate from campaign saves.
+Keep the domain independent of browser, UI and renderer code. Both navigation paths open the same stations. Station components read a `View` and send a `Command` through the session. Only the simulation worker reads or changes the campaign. The renderer receives a small set of public readouts. Camera pose and conversation history are transient. Workstation assignments and room preferences stay separate from campaign saves.
+
+### Room architecture
+
+[room.ts](src/bridge/room.ts) defines deck identity, dimensions, entry points and the room builder contract. Each new interior supplies its own geometry, furniture footprints and interaction points. [deck.ts](src/bridge/deck.ts) adds the common lift and chooses a builder. [index.ts](src/bridge/index.ts) shares one renderer, sky and camera, releases the previous room when the lift doors close and populates the new room with the current instrument readings. [useTravel.ts](src/ui/useTravel.ts) routes room interactions to the same station controls used by the dock. The directory also exposes room activities in terminal mode.
 
 Start with [the simulation guide](docs/simulation.md) for the fictional instrument equations, how to add a case and what needs save compatibility work. It contains case spoilers.
 

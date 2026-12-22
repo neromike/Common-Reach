@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { fieldOfView, inCabin, lift, podium, walk } from "../src/bridge/locations";
+import { fieldOfView, inCabin, lift, podium, walk, walkArea } from "../src/bridge/locations";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -26,6 +26,20 @@ test("the bridge caps horizontal perspective and keeps the player inside the roo
   expect(p.x).toBeCloseTo(3);
   walk(p, 0, 10, 1);
   expect(p.z).toBeLessThan(lift.z - 1.8);
+});
+
+test("furniture and walls block large movement steps on each deck", () => {
+  for (const id of ["lounge", "quarters", "workroom"] as const) {
+    const area = walkArea(id, [{ x: 2, z: 2, width: 2, depth: 1, angle: 0.2 }]);
+    const p = { x: 2, z: 6 };
+    walk(p, 0, -4, 0, area);
+    expect(p.z).toBeGreaterThan(2.5);
+    walk(p, -2, 0, 0, area);
+    walk(p, 0, -20, 0, area);
+    expect(p.z).toBe(area.forward);
+    walk(p, -40, 0, 0, area);
+    expect(p.x).toBe(-area.width);
+  }
 });
 
 test("console assignments persist and Tactical orders use the same campaign", async ({ page }) => {
@@ -86,16 +100,87 @@ test("walk through the automatic doors, travel from inside and return", async ({
   await expect(button(page, "Use Science console")).toBeVisible();
   await button(page, "Face lift").click();
   await expect(button(page, "Call lift")).toBeVisible();
-  const travel = button(page, "Travel to lounge");
+  const travel = button(page, "Choose deck");
   await expect(travel).toBeHidden();
   await page.keyboard.down("w");
   await expect(travel).toBeVisible({ timeout: 20000 });
   await page.keyboard.up("w");
   await page.keyboard.press("e");
-  await expect(page.getByRole("heading", { name: "Morning over Caelus" })).toBeVisible({ timeout: 10000 });
-  await button(page, "Back to bridge").click();
+  const liftPanel = page.getByRole("dialog", { name: "Lift" });
+  await expect(liftPanel.getByRole("button", { name: "Bridge" })).toBeDisabled();
+  await liftPanel.getByRole("button", { name: "Observation lounge" }).click();
+  await expect(button(page, "Step out")).toBeVisible({ timeout: 15000 });
+  await page.keyboard.down("w");
+  await expect(button(page, "Crew table")).toBeVisible();
+  await page.keyboard.up("w");
+  await button(page, "Crew table").click();
+  await expect(page.getByRole("heading", { name: "Morning over Caelus" })).toBeVisible();
+  await button(page, "Back to observation lounge").click();
+  await page.keyboard.press("l");
+  await page.keyboard.down("w");
+  await expect(travel).toBeVisible({ timeout: 15000 });
+  await page.keyboard.up("w");
+  await travel.click();
+  await page.keyboard.press("1");
+  await expect(button(page, "Step out")).toBeVisible({ timeout: 15000 });
   await page.keyboard.down("w");
   await expect(button(page, "Use Science console")).toBeVisible({ timeout: 15000 });
   await page.keyboard.up("w");
   await expect(page.getByRole("banner")).toContainText("08:00");
+});
+
+
+
+test("visit the workroom and quarters, operate their equipment and resume there", async ({ page }) => {
+  await page.goto("./");
+  await expect(button(page, "Use Science console")).toBeVisible({ timeout: 15000 });
+  await page.keyboard.press("m");
+  await page.keyboard.press("2");
+  await button(page, "Receiver").click();
+  await button(page, "Isolate receiver").click();
+  await expect(page.getByRole("banner")).toContainText("08:02");
+  await page.keyboard.press("Escape");
+  await button(page, "Scout bay").click();
+  await expect(button(page, "Deploy scout")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await button(page, "Field manual").click();
+  await expect(page.getByRole("heading", { name: "Testing the reference" })).toBeVisible();
+  await button(page, "Deck directory").click();
+  await button(page, "Your quarters").click();
+  await button(page, "Evening lighting").click();
+  await expect(button(page, "Day lighting")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "Day lighting")).toBeVisible({ timeout: 15000 });
+  await button(page, "Messages").click();
+  await expect(page.getByRole("main")).toContainText("Suggested next step");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("m");
+  await page.getByRole("dialog").getByRole("button", { name: "Personal records" }).click();
+  await expect(page.getByRole("heading", { name: "Research library" })).toBeVisible();
+  await page.keyboard.press("1");
+  await expect(button(page, "Use Engineering console")).toBeVisible();
+  await button(page, "Use Engineering console").click();
+  await expect(page.getByRole("main")).toContainText("Isolated supply and clock");
+  await expect(page.getByRole("banner")).toContainText("08:02");
+});
+
+test("the lounge table setting persists and only shared breakfast advances time", async ({ page }) => {
+  await page.goto("./");
+  await button(page, "Deck directory").click();
+  await button(page, "Observation lounge").click();
+  await button(page, "Fabricator").click();
+  await page.getByRole("button", { name: /Orchard bowl/ }).click();
+  await page.reload();
+  await button(page, "Fabricator").click();
+  await expect(page.getByRole("button", { name: /Orchard bowl/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await button(page, "Telescope").click();
+  await expect(button(page, "Open orbital survey")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, "Crew table").click();
+  await expect(page.getByRole("banner")).toContainText("08:00");
+  await button(page, "Breakfast with Imani").click();
+  await expect(page.getByRole("banner")).toContainText("08:05");
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Crew table")).toBeVisible();
 });

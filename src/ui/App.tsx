@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Snapshot } from "../session";
 import { prepareOffline } from "../session/offline";
+import { rooms } from "../bridge/room";
+import { Directory } from "./Directory";
+import { useTravel } from "./useTravel";
 import { Bridge } from "./Bridge";
 import { Icon } from "./Icon";
 import { GameProvider, deckOf, decks, deckList, number, type Page } from "./navigation";
@@ -41,7 +44,9 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
   const [sound, setSound] = useState(false);
   const pane = useRef<HTMLElement>(null);
   const deck = deckOf(page);
-  const onBridge = page === "bridge";
+  const walking = page === "bridge";
+  const travel = useTravel(go, graphics);
+  const current = rooms[travel.home.room];
 
   useEffect(() => {
     prepareOffline().then(setOffline).catch(() => setOffline(false));
@@ -49,7 +54,7 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
   useEffect(() => {
     if (pane.current) {
       pane.current.scrollTop = 0;
-      if (!onBridge) pane.current.focus({ preventScroll: true });
+      if (!walking) pane.current.focus({ preventScroll: true });
     }
   }, [page, view.watch, view.outcome?.watch]);
 
@@ -63,7 +68,7 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
     catch { /* Session-only preference when storage is unavailable. */ }
     setGraphics(!graphics);
     setUnavailable(false);
-    if (!graphics || onBridge) go(graphics ? "briefing" : "bridge");
+    if (!graphics || walking) go(graphics ? "briefing" : "bridge");
   }
   function openSurvey() {
     // Keep a temporary campaign alive if browser storage is disabled.
@@ -75,11 +80,16 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
     function keys(e: KeyboardEvent) {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || paused || computer || document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
-        if (onBridge || !graphics) pause(true);
+        if (walking || !graphics) pause(true);
         else go("bridge");
         return;
       }
       if (e.target instanceof HTMLElement && e.target.closest("textarea, input, select")) return;
+      if (e.code === "KeyM") {
+        e.preventDefault();
+        travel.show("directory");
+        return;
+      }
       if (e.code === "KeyC") {
         e.preventDefault();
         setComputer(true);
@@ -87,22 +97,25 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
       }
       const destination = deckList[Number(e.key) - 1];
       if (destination && (graphics || destination !== "bridge")) {
-        go(Object.keys(decks[destination].tabs)[0] as Page);
+        if (destination === "bridge") travel.visit("bridge");
+        else go(Object.keys(decks[destination].tabs)[0] as Page);
       }
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [onBridge, graphics, paused, computer]);
+  }, [walking, graphics, paused, computer, travel]);
 
-  return <GameProvider value={{ view, page, go, send: commit, pending, openSurvey }}>
-    <div className={onBridge ? "ship walking" : "ship working"}>
-      {graphics && <div hidden={!onBridge && !computer}>
-        <Bridge active={(onBridge || computer) && !paused && !hidden} onUnavailable={fallback}
+  return <GameProvider value={{ view, page, go, travel, send: commit, pending, openSurvey }}>
+    <div className={walking ? "ship walking" : "ship working"}>
+      {graphics && <div hidden={!walking && !computer}>
+        <Bridge active={(walking || computer) && !paused && !hidden && !travel.panel} onUnavailable={fallback}
           focused={computer} speaking={speaking} onComputer={() => setComputer(true)} />
       </div>}
       <header className="topbar" hidden={computer}>
         <div className="brand"><img src="./meridian.svg" alt="" />Common Reach</div>
-        <div className="location">Meridian <i /> {decks[deck].label}</div>
+        <button className="map-control" aria-label="Deck directory" title="Deck directory (M)" onClick={() => travel.show("directory")}>
+          <Icon name="directory" /><span>Decks</span><span>{current.deck} · {current.name}</span>
+        </button>
         <div className="ship-clock"><span>Watch {number(view.watch)}</span><Icon name="clock" />{view.time}</div>
         <button className="call-computer" aria-label="Ship computer" title="Talk to Meridian (C)" onClick={() => setComputer(true)}>
           <Icon name="computer" />
@@ -116,7 +129,7 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
         {error || snapshot.warning || "WebGL 2 is unavailable. All stations work in terminal mode."}
         {!snapshot.warning && <button aria-label="Dismiss" onClick={() => error ? session.dismiss() : setUnavailable(false)}><Icon name="close" /></button>}
       </div>}
-      <main hidden={onBridge || computer} ref={pane} tabIndex={-1} aria-label={decks[deck].label}>
+      <main hidden={walking || computer} ref={pane} tabIndex={-1} aria-label={decks[deck].label}>
         <div className="workspace" key={view.watch}>
           <div className="heading">
             <h1><Icon name={deck} />{decks[deck].label}</h1>
@@ -127,7 +140,7 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
                     {label}{id === "evidence" && <small>{view.evidence.length}</small>}
                   </button>)}
             </div>
-            {graphics && <button className="exit" onClick={() => go("bridge")} aria-label="Back to bridge" title="Back to bridge (Esc)"><Icon name="close" /></button>}
+            {graphics && <button className="exit" onClick={() => go("bridge")} aria-label={"Back to " + current.name.toLowerCase()} title={"Back to " + current.name.toLowerCase() + " (Esc)"}><Icon name="close" /></button>}
           </div>
           <div hidden={deck !== "science"}><Science /></div>
           {deck === "engineering" && <Engineering />}
@@ -138,12 +151,13 @@ function Ship({ session, snapshot }: { session: ReturnType<typeof useCampaign>; 
       </main>
       <nav hidden={computer} className="dock" aria-label="Stations">
         {deckList.map((key, i) => (key !== "bridge" || graphics) &&
-          <button key={key} aria-current={deck === key ? "page" : undefined}
+          <button key={key} aria-current={deck === key && (!walking || travel.home.room === "bridge") ? "page" : undefined}
             title={decks[key].label + " (" + (i + 1) + ")"}
-            onClick={() => go(Object.keys(decks[key].tabs)[0] as Page)}>
+            onClick={() => key === "bridge" ? travel.visit("bridge") : go(Object.keys(decks[key].tabs)[0] as Page)}>
             <Icon name={key} /><span>{decks[key].label}</span>
           </button>)}
       </nav>
+      {travel.panel && <Directory key={travel.panel} />}
       {computer && <ComputerDialog graphics={graphics} suspended={paused || hidden} speaking={speaking}
         onSpeaking={setSpeaking} onClose={() => { setComputer(false); setSpeaking(false); }} />}
       {paused && <Pause snapshot={snapshot} graphics={graphics} toggleGraphics={toggleGraphics}

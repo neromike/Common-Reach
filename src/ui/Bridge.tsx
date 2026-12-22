@@ -1,13 +1,20 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
 import type { createBridge, Station } from "../bridge";
 import type { View } from "../game";
+import { activities, rooms, type Activity } from "../bridge/room";
+import { activityIcons, activityName } from "./Directory";
 import { Icon } from "./Icon";
 import { useGame } from "./navigation";
 import { applications, places, positions, type Application, type Assignments, type Place } from "../bridge/consoles";
 import { Workstations, useWorkstations } from "./Workstations";
 
 type Scene = NonNullable<ReturnType<typeof createBridge>>;
-const stations: Station[] = [...positions, "computer", "lift", "lounge"];
+const transit = { lift: "Call lift", select: "Choose deck", exit: "Step out", directory: "Wall directory" } as const;
+const stations: Station[] = [...positions, "computer", ...Object.keys(activities) as Activity[],
+  ...Object.keys(transit) as (keyof typeof transit)[]];
+type Target = Application | Activity | keyof typeof transit;
+const isActivity = (app: Target): app is Activity => app in activities;
+const isTransit = (app: Target): app is keyof typeof transit => app in transit;
 const actions = {
   science: "scan", engineering: "receiver", terminal: "briefing",
   command: "command", tactical: "tactical", operations: "operations",
@@ -32,13 +39,15 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   const workstations = useWorkstations();
   const { assignments, configuring, configure } = workstations;
   const walking = active && !focused && !configuring;
-  const { go, view, openSurvey } = useGame();
+  const { go, view, travel, openSurvey } = useGame();
+  const { home, viaLift } = travel;
+  const current = rooms[home.room];
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Scene | null>(null);
   const nearestDesk = useRef<Place>("port");
   const nearest = useRef<Station | null>(null);
   const labels = useRef(new Map<Station, HTMLDivElement>());
-  const state = useRef({ active, focused, speaking });
+  const state = useRef({ active, focused, speaking, home });
   const panels = useRef(readouts(view, assignments));
   const stick = useRef<HTMLDivElement>(null);
 
@@ -61,6 +70,7 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
         nearest.current = markers.find(m => m.near)?.id ?? null;
         for (const [id, label] of labels.current) {
           const marker = markers.find(m => m.id === id);
+          if (!marker && label.hidden) continue;
           label.hidden = !marker;
           label.classList.toggle("near", nearest.current === id);
           if (marker) {
@@ -68,10 +78,11 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
             label.style.setProperty("--y", marker.y + "px");
           }
         }
-      }, activate, () => go("lounge"));
+      }, activate, state.current.home.room);
       if (!bridge) return onUnavailable();
       scene.current = bridge;
       bridge.updateReadouts(panels.current);
+      bridge.setPreferences(state.current.home);
       bridge.setActive(state.current.active);
       bridge.setComputer(state.current.focused, state.current.speaking);
     }
@@ -81,7 +92,13 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [onUnavailable, go]);
+  }, [onUnavailable]);
+
+  useEffect(() => {
+    state.current.home = home;
+    scene.current?.travel(home.room, viaLift);
+    scene.current?.setPreferences(home);
+  }, [home, viaLift]);
 
   useEffect(() => {
     state.current.active = active && !configuring;
@@ -98,17 +115,20 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
       if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || e.defaultPrevented) return;
       const id = nearest.current;
       if (e.code === "KeyE" && id) activate(id);
-      if (e.code === "KeyF") configure(nearestDesk.current);
+      if (e.code === "KeyF" && home.room === "bridge") configure(nearestDesk.current);
       if (e.code === "KeyL") scene.current?.faceLift();
       if (e.code === "KeyR") scene.current?.reset();
     }
     window.addEventListener("keydown", interact);
     return () => window.removeEventListener("keydown", interact);
-  }, [walking, configure]);
+  }, [walking, configure, home.room]);
 
-  function openStation(app: Application | "lift" | "lounge") {
+  function openStation(app: Target) {
     if (app === "lift") scene.current?.callLift();
-    else if (app === "lounge") scene.current?.ride();
+    else if (app === "select") travel.show("lift");
+    else if (app === "exit") scene.current?.stepOut();
+    else if (app === "directory") travel.show("directory");
+    else if (isActivity(app)) travel.interact(app);
     else if (app === "computer") onComputer();
     else if (app === "survey") openSurvey();
     else go(actions[app]);
@@ -126,34 +146,39 @@ export function Bridge({ active, focused, speaking, onUnavailable, onComputer }:
   }
 
   return <div className="bridge-view">
-    <canvas ref={canvas} aria-label="Meridian bridge. Walk with WASD, drag or use arrows to look." />
+    <canvas ref={canvas} aria-label={current.name + ". Walk with WASD, drag or use arrows to look."} />
     <div hidden={focused}>
       <div className="vignette" />
       <div className="reticle" />
       {stations.map(id => {
         const app = isDesk(id) ? assignments[id] : id;
-        const title = app === "lift" ? "Call lift" : app === "lounge" ? "Travel to lounge" : applications[app];
+        const title = isTransit(app) ? transit[app] : isActivity(app) ?
+          activityName(app, home.evening, !!view.outcome) : applications[app];
+        const icon = isActivity(app) ? activityIcons[app] : app === "exit" ? "arrow" : app === "select" ? "lift" : app;
         const label = isDesk(id) && app !== "survey" ? "Use " + title + " console" : id === "computer" ? "Talk to Meridian" : title;
         return <div key={id} hidden className={"marker target-" + id}
           ref={item => { if (item) labels.current.set(id, item); else labels.current.delete(id); }}>
           <span>
             <button aria-label={label} onClick={() => openStation(app)}>
-              <Icon name={app === "lounge" ? "lift" : app} />{title}<kbd>E</kbd>
+              <Icon name={icon} />{title}<kbd>E</kbd>
             </button>
             {isDesk(id) && <button aria-label={"Configure " + places[id] + " workstation"}
               title="Configure workstation (F)" onClick={() => configure(id)}><Icon name="configure" /></button>}
           </span>
-          {id !== "lounge" && <i />}
+          {id !== "select" && id !== "exit" && <i />}
         </div>;
       })}
-      <aside className="assignment">
+      {home.room === "bridge" ? <aside className="assignment">
         <div className="eyebrow"><span className="beacon" />{view.outcome ? "Watch complete" : "Current assignment"}</div>
         <h1>{view.title}</h1>
         <p>{view.objective}</p>
         <button className="brief-link" onClick={() => go(view.outcome ? "command" : "briefing")}>
           {view.outcome ? "View debrief" : "View briefing"}<Icon name="arrow" />
         </button>
-      </aside>
+      </aside> : <aside className="assignment room-name" aria-live="polite">
+        <div className="eyebrow"><span className="beacon" />Meridian · Deck {current.deck}</div>
+        <h1>{current.name}</h1>
+      </aside>}
       <div className="joystick" aria-hidden="true"
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
         onPointerMove={move} onLostPointerCapture={() => {

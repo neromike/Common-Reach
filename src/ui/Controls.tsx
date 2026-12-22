@@ -65,9 +65,9 @@ export function Pause({ snapshot, graphics, toggleGraphics, offline, error, save
       : "No local save"} · {offline ? "Offline ready" : "Online build"}</p>
     {(error || snapshot.warning) && <p className="warning" role="alert">{error || snapshot.warning}</p>}
     <hr />
-    <label className="switch"><input type="checkbox" checked={graphics} onChange={toggleGraphics} /> First-person bridge</label>
-    <p>{graphics && "Walk with WASD or the touch pad. Drag or use arrows to look. E interacts. F configures a workstation. L faces the lift. Walk in to travel to the lounge. R recenters. "}
-      Press C to talk to Meridian. Use the dock or keys 1–6 to change stations. Esc leaves a station or pauses the watch.</p>
+    <label className="switch"><input type="checkbox" checked={graphics} onChange={toggleGraphics} /> First-person bridge and ship</label>
+    <p>{graphics && "Walk with WASD or the touch pad. Drag or use arrows to look. E interacts. F configures a workstation. L faces the lift. Step inside and use E to choose a deck. R recenters in this room. "}
+      M opens the deck directory. Press C to talk to Meridian. Use the dock or keys 1–6 to change stations. Esc leaves a station or pauses the watch.</p>
     <button className="link" onClick={openSurvey}><Icon name="survey" /> Orbital survey</button>
   </dialog>;
 }

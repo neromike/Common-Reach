@@ -5,7 +5,7 @@ import { useGame } from "./navigation";
 import "./computer.css";
 
 const links = {
-  briefing: "View briefing", scan: "Open Science", evidence: "Open evidence",
+  directory: "Open deck directory", briefing: "View briefing", scan: "Open Science", evidence: "Open evidence",
   hypotheses: "Review hypotheses", receiver: "Open Engineering", operations: "Open Operations",
   tactical: "Open Tactical", command: "Open Command", guide: "Read manual",
   log: "Open watch log", library: "Visit library", lounge: "Visit lounge",
@@ -133,7 +133,7 @@ function useVoice({ suspended, onSpeaking }: ComputerProps) {
 type Exchange = { id: number; question?: string; answer: Reply };
 
 export function Computer(props: ComputerProps) {
-  const { view, go } = useGame();
+  const { view, go, travel } = useGame();
   const audio = useVoice(props);
   const [draft, setDraft] = useState("");
   const [history, setHistory] = useState<Exchange[]>([{
@@ -193,7 +193,12 @@ export function Computer(props: ComputerProps) {
             <Icon name="signal" />
             <div>
               <p>{answer.text}</p>
-              {target && <button onClick={() => { props.onClose(); go(target); }}>
+              {target && <button onClick={() => {
+                props.onClose();
+                if (target === "directory") travel.show("directory");
+                else if (target === "lounge" && travel.graphics) travel.visit("lounge");
+                else go(target);
+              }}>
                 {links[target]} <Icon name="arrow" />
               </button>}
             </div>

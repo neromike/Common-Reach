@@ -94,10 +94,18 @@ test.describe("phone bridge", () => {
     const touch = await page.context().newCDPSession(page);
     const point = { x: pad.x + pad.width / 2, y: pad.y + 12 };
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await expect(button("Travel to lounge")).toBeInViewport({ timeout: 20000 });
+    await expect(button("Choose deck")).toBeInViewport({ timeout: 20000 });
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await button("Travel to lounge").tap();
-    await expect(page.getByRole("heading", { name: "Morning over Caelus" })).toBeVisible({ timeout: 10000 });
+    await button("Choose deck").tap();
+    await button("Your quarters").tap();
+    await expect(button("Step out")).toBeInViewport({ timeout: 15000 });
+    await button("Step out").tap();
+    await button("Recenter view").tap();
+    await button("Messages").tap();
+    await button("Back to your quarters").tap();
+    await button("Deck directory").tap();
+    await button("Observation lounge").tap();
+    await expect(button("Telescope")).toBeInViewport();
   });
 
   test("walk with the touch pad, open Science and continue in terminal mode", async ({ page }) => {
@@ -151,8 +159,9 @@ test.describe("portrait terminal without WebGL", () => {
     await button("Ship computer").tap();
     await button("Where’s the lift?").tap();
     await expect(page.getByRole("log")).toContainText("Deck 04");
-    await button("Close computer").tap();
-    await button("Lounge").tap();
+    await button("Open deck directory").tap();
+    await button("Observation lounge").tap();
+    await page.getByRole("dialog").getByRole("button", { name: "Crew table" }).tap();
     await button("Breakfast with Imani").tap();
     await expect(page.getByRole("main")).toContainText("eclipse");
     await clock("08:05");

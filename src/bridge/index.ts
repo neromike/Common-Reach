@@ -1,18 +1,30 @@
 import * as T from "three";
-import { buildDeck } from "./deck";
+import { buildRoom } from "./deck";
+import { astrolabe } from "./astrolabe";
+import { Model } from "./model";
+import { rooms, type Room, type Preferences, type Activity } from "./room";
 import type { Readouts } from "./instruments";
 import { fieldOfView, walk, walkSpeed, lift, podium, inCabin, atDoor } from "./locations";
 import type { Place } from "./consoles";
 import { createOrbit } from "./orbit";
 
-export type Station = Place | "computer" | "lift" | "lounge";
+export type Station = Place | Activity | "computer" | "lift" | "select" | "exit" | "directory";
 export type Marker = { id: Station; x: number; y: number; near: boolean };
 
 const clamp = T.MathUtils.clamp;
 const motionKeys = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
+function disposeMeshes(parent: T.Object3D) {
+  parent.traverse(obj => {
+    if (!(obj instanceof T.Mesh || obj instanceof T.Sprite)) return;
+    obj.geometry.dispose();
+    obj.material.map?.dispose();
+    obj.material.dispose();
+  });
+}
+
 export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[]) => void,
-  onUse: (id: Station) => void, onArrive: () => void) {
+  onUse: (id: Station) => void, initial: Room) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true });
@@ -23,29 +35,77 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let focused = false, speaking = false;
   const scene = new T.Scene();
-  const { deck, anchors, elevator, computer, update } = buildDeck();
+  let room = buildRoom(initial);
+  let destination: Room | null = null;
+  let readouts: Readouts;
+  let preferences: Preferences;
+  // Meridian's projection and the outside view are shared by all decks.
+  const base = new Model();
+  const computer = astrolabe(base);
+  const projection = base.bake();
+  projection.visible = initial === "bridge";
   const orbit = createOrbit(requestFrame);
   const sun = new T.DirectionalLight(0xffedd6, 1.42);
   sun.position.set(-0.62, 1, -0.48);
-  scene.add(orbit.sky, deck, sun, new T.HemisphereLight(0xfff5e9, 0xe6c4af, 1.55));
+  const ambient = new T.HemisphereLight(0xfff5e9, 0xe6c4af, 1.55);
+  scene.add(orbit.sky, projection, room.deck, sun, ambient);
   for (const [x, y, z] of [[-3, 3.8, 0], [3, 3.8, 0], [0, 3.8, lift.z - 2], [0, 2.8, lift.z + 1.45]]) {
     const light = new T.PointLight(0xffe2b2, 9, 6.5);
     light.position.set(x, y, z);
     scene.add(light);
   }
 
-  const targets: { id: Station; position: T.Vector3 }[] = [
-    ...anchors.map(({ id, point }) => ({ id, position: point.getWorldPosition(new T.Vector3()) })),
-    { id: "computer", position: new T.Vector3(0, 0.8, podium.z) },
-    { id: "lift", position: new T.Vector3(0, 2.22, lift.z - 0.4) },
-  ];
+  function destinations() {
+    const targets: { id: Station; position: T.Vector3 }[] = [
+      { id: "lift", position: new T.Vector3(0, 2.22, lift.z - 0.4) },
+    ];
+    for (const { id, point } of room.anchors) {
+      targets.push({ id, position: point.getWorldPosition(new T.Vector3()) });
+    }
+    for (const { id, x, y, z } of room.plan.spots) targets.push({ id, position: new T.Vector3(x, y, z) });
+    if (room.elevator.board) targets.push({ id: "directory", position: new T.Vector3(-2.87, 2.29, lift.z - 0.28) });
+    if (room.id === "bridge") targets.push({ id: "computer", position: new T.Vector3(0, 0.8, podium.z) });
+    return targets;
+  }
+  let targets = destinations();
+
+  function applySettings() {
+    const evening = room.id === "quarters" && preferences.evening;
+    sun.intensity = evening ? 0.2 : 1.42;
+    ambient.intensity = evening ? 0.68 : 1.55;
+    ambient.color.setHex(evening ? 0xffae87 : 0xfff5e9);
+    room.plan.setLight?.(evening);
+    room.plan.setMeal?.(preferences.meal);
+  }
+
+  // Swap the room behind closed doors. Only one deck owns GPU resources.
+  function enter(id: Room, fromLift: boolean) {
+    destination = null;
+    scene.remove(room.deck);
+    disposeMeshes(room.deck);
+    room = buildRoom(id);
+    scene.add(room.deck);
+    projection.visible = id === "bridge";
+    targets = destinations();
+    room.plan.update?.(readouts);
+    applySettings();
+    if (!fromLift) spawn();
+    onFrame([]);
+    requestFrame();
+  }
+
   function markers(): Marker[] {
+    const { elevator } = room;
     if (elevator.traveling) return [];
     const output: Marker[] = [];
     const eye = camera.position;
     // The whole cabin is the trigger. Keep the destination accessible even
     // when the rear panel is outside the field of view.
-    if (inCabin(eye)) return [{ id: "lounge", x: canvas.clientWidth / 2, y: canvas.clientHeight * 0.7, near: true }];
+    if (inCabin(eye)) {
+      const id = Math.cos(camera.rotation.y) > 0.45 ? "exit" : "select";
+      if (id === "exit" && elevator.open < 0.9) return [];
+      return [{ id, x: canvas.clientWidth / 2, y: canvas.clientHeight * 0.7, near: true }];
+    }
     const captionY = (id: Station, y: number) => id === "computer" ? y + 42 : y - 42;
     const distance = ({ position }: typeof targets[number]) => position.distanceTo(eye);
     for (const target of [...targets].sort((a, b) => distance(a) - distance(b))) {
@@ -53,11 +113,15 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       if ((id === "port" || id === "starboard") && eye.z < position.z) continue;
       if ((id === "aftLeft" || id === "aftRight") && eye.z > position.z) continue;
       if (id === "lift" && (atDoor(eye) || elevator.open > 0)) continue;
+      if (id === "directory" && eye.z > position.z) continue;
       const p = position.clone();
       if (id === "computer") p.y = T.MathUtils.lerp(podium.center, 0.8, T.MathUtils.smoothstep(distance(target), 1.5, 3));
       if (id === "aftLeft" || id === "aftRight") {
         // Keep the controls within reach when standing directly at a screen.
         p.y = T.MathUtils.lerp(1.82, p.y, T.MathUtils.smoothstep(distance(target), 1.6, 3));
+      }
+      if (room.id !== "bridge" && distance(target) < 2) {
+        p.y = T.MathUtils.lerp(1.62, p.y, T.MathUtils.smoothstep(distance(target), 0.6, 2));
       }
       p.project(camera);
       if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) continue;
@@ -77,11 +141,16 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     new T.Vector3(lift.halfDoor, 2.94, lift.z + 0.08));
   function pick(e: PointerEvent): Station | undefined {
     ray.setFromCamera(new T.Vector2(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight), camera);
-    if (inCabin(camera.position)) return ray.intersectObject(elevator.panel).length ? "lounge" : undefined;
+    const { elevator, anchors } = room;
+    if (inCabin(camera.position)) return ray.intersectObject(elevator.panel).length ? "select" : undefined;
+    if (elevator.board && ray.intersectObject(elevator.board).length) return "directory";
     for (const { id, display } of anchors) {
       if (ray.intersectObject(display).length) return id;
     }
-    if (ray.ray.intersectsSphere(orb)) return "computer";
+    if (room.id === "bridge" && ray.ray.intersectsSphere(orb)) return "computer";
+    for (const { id, x, y, z } of room.plan.spots) {
+      if (ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, y - 0.25, z), 0.5))) return id;
+    }
     if (elevator.open === 0 && ray.ray.intersectsBox(doors)) return "lift";
   }
 
@@ -111,13 +180,14 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       if (!reduced.matches) requestFrame();
       return;
     }
+    const { elevator } = room;
     const dt = previous ? Math.min(0.15, (time - previous) / 1000) : 1 / 60;
     if (!elevator.traveling && (held.size || taps.size || input.lengthSq())) {
       look(axis("ArrowRight", "ArrowLeft") * dt * 1.7, axis("ArrowDown", "ArrowUp") * dt * 1.3);
       const motion = new T.Vector2(axis("KeyD", "KeyA"), axis("KeyW", "KeyS")).add(input);
       motion.clampLength(0, 1).multiplyScalar(dt * walkSpeed);
       const sin = Math.sin(camera.rotation.y), cos = Math.cos(camera.rotation.y);
-      walk(camera.position, cos * motion.x - sin * motion.y, -sin * motion.x - cos * motion.y, elevator.open);
+      walk(camera.position, cos * motion.x - sin * motion.y, -sin * motion.x - cos * motion.y, elevator.open, room.collision);
       taps.clear();
     }
     const liftState = elevator.step(camera.position, dt);
@@ -128,7 +198,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       targets.some(t => t.position.distanceTo(camera.position) < 2.7));
     orbit.sky.position.copy(camera.position);
     renderer.render(scene, camera);
-    if (liftState === "arrived") onArrive();
+    if (liftState === "arrived" && destination) enter(destination, true);
     else onFrame(markers());
   }
 
@@ -159,13 +229,15 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     requestFrame();
   }
   function spawn() {
-    const narrow = camera.aspect < 1;
-    camera.position.set(narrow ? -1.62 : 0, 1.65, 3.25);
-    camera.rotation.set(narrow ? -0.04 : -0.066, narrow ? -0.091 : 0, 0);
+    const narrow = room.id === "bridge" && camera.aspect < 1;
+    camera.position.set(narrow ? -1.62 : 0, 1.65, rooms[room.id].start);
+    // On a portrait screen frame the personal terminal instead of the empty aisle.
+    const deskView = room.id === "quarters" && camera.aspect < 1;
+    camera.rotation.set(narrow ? -0.04 : -0.066, narrow ? -0.091 : deskView ? -0.41 : 0, 0);
     atSpawn = true;
   }
   function reset() {
-    if (elevator.traveling) return;
+    if (room.elevator.traveling) return;
     stop();
     spawn();
     requestFrame();
@@ -174,7 +246,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   const events = new AbortController();
   const options = { signal: events.signal };
   window.addEventListener("keydown", (e) => {
-    if (!active || focused || elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
+    if (!active || focused || room.elevator.traveling || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !motionKeys.has(e.code)) return;
     if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable]")) return;
     e.preventDefault();
     held.add(e.code);
@@ -185,14 +257,14 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   window.addEventListener("blur", () => { stop(); requestFrame(); }, options);
   document.addEventListener("visibilitychange", () => document.hidden ? stop() : requestFrame(), options);
   canvas.addEventListener("pointerdown", (e) => {
-    if (!active || focused || elevator.traveling || drag || e.button !== 0) return;
+    if (!active || focused || room.elevator.traveling || drag || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     canvas.style.cursor = "";
   }, options);
   canvas.addEventListener("pointermove", (e) => {
     if (!drag) {
-      canvas.style.cursor = !elevator.traveling && pick(e) ? "pointer" : "";
+      canvas.style.cursor = !room.elevator.traveling && pick(e) ? "pointer" : "";
       return;
     }
     if (drag.id !== e.pointerId) return;
@@ -218,7 +290,13 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   resize();
   return {
     updateReadouts(data: Readouts) {
-      update(data);
+      readouts = data;
+      room.plan.update?.(data);
+      requestFrame();
+    },
+    setPreferences(next: Preferences) {
+      preferences = next;
+      applySettings();
       requestFrame();
     },
     setActive(value: boolean) {
@@ -229,35 +307,50 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     setComputer(value: boolean, talking: boolean) {
       if (value !== focused) stop();
       focused = value;
+      projection.visible = focused || room.id === "bridge";
+      room.deck.visible = !focused || room.id === "bridge";
       speaking = talking;
       if (!focused) computer.animate(0, false);
       requestFrame();
     },
     faceLift() {
-      if (elevator.traveling) return;
+      if (room.elevator.traveling) return;
       stop();
       atSpawn = false;
       const p = camera.position;
       // Aim down the centre of the cabin from the aisle, even on phones
       // where the player starts off-axis. From the sides aim at the threshold.
-      const z = inCabin(p) || Math.abs(p.x) < (lift.z - p.z) * 0.28
-        ? lift.z + lift.depth - 0.3 : lift.z;
+      const atThreshold = atDoor(p) && Math.abs(p.x) < lift.halfDoor;
+      const aligned = Math.abs(p.x) < (lift.z - p.z) * 0.28;
+      const z = inCabin(p) || atThreshold || aligned ? lift.z + lift.depth - 0.3 : lift.z;
       camera.rotation.set(0, Math.atan2(p.x, p.z - z), 0);
       requestFrame();
     },
     callLift() {
-      elevator.call();
+      room.elevator.call();
       requestFrame();
     },
-    ride() {
-      if (!inCabin(camera.position)) return;
+    travel(id: Room, viaLift: boolean) {
+      if (room.id === id && !destination) return;
       stop();
-      elevator.ride(camera.position);
-      camera.rotation.set(0, 0, 0);
+      if (viaLift && inCabin(camera.position)) {
+        destination = id;
+        room.elevator.ride(camera.position);
+        camera.rotation.set(0, 0, 0);
+        atSpawn = false;
+        onFrame([]);
+        requestFrame();
+      } else enter(id, false);
+    },
+    stepOut() {
+      if (!inCabin(camera.position) || destination) return;
+      stop();
+      camera.position.set(0, 1.65, lift.z - 2);
+      camera.rotation.set(-0.06, 0, 0);
       requestFrame();
     },
     move(x: number, forward: number) {
-      if (!active || focused || elevator.traveling) return;
+      if (!active || focused || room.elevator.traveling) return;
       input.set(x, forward);
       requestFrame();
     },
@@ -268,12 +361,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       observer.disconnect();
       events.abort();
       orbit.dispose();
-      scene.traverse((obj) => {
-        if (!(obj instanceof T.Mesh || obj instanceof T.Sprite)) return;
-        obj.geometry.dispose();
-        obj.material.map?.dispose();
-        obj.material.dispose();
-      });
+      disposeMeshes(scene);
       renderer.dispose();
     },
   };

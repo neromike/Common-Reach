@@ -23,7 +23,7 @@ function Receiver() {
 }
 
 export function Engineering() {
-  const { page, view } = useGame();
+  const { page, view, travel } = useGame();
   const operations = page === "operations";
   const actions = view.actions.filter(a => a.category === (operations ? "operations" : "engineering") && a.id !== "breakfast");
   const last = view.events.at(-1)!;
@@ -44,6 +44,8 @@ export function Engineering() {
         <Go page="evidence">Review traces</Go>
       </section>}
       <Advice officer={1} />
+      {travel.graphics && <button className="link" onClick={() => travel.visit("workroom")}>
+        <Icon name="directory" />Explore workroom</button>}
     </div>
   </div>;
 }

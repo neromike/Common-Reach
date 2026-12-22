@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { Travel } from "./useTravel";
 import type { Command, View } from "../game";
 
 export const decks = {
@@ -18,6 +19,7 @@ export const number = (n: number) => String(n).padStart(2, "0");
 
 interface Console {
   view: View;
+  travel: Travel;
   page: Page;
   go(page: Page): void;
   openSurvey(): void;
