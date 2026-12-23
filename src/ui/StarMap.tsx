@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { Vector3 } from "three";
 import { waypoint } from "../flight/physics";
 import { systems, systemOf, type Body, type Flight, type System } from "../flight/model";
+import { useChartView } from "./useChartView";
 import "./star-map.css";
 
 interface Props {
@@ -20,21 +21,21 @@ const coords = (p: Point) => p.x + "," + p.y;
 
 // Fit the chart to its actual container. The same projection applies to the
 // ship and every point on the course, including detours around other bodies.
-function projection(points: Vector3[], w: number, h: number, padding: number) {
-  const axis = (values: number[], size: number) => {
+function projection(points: Vector3[], w: number, h: number, padding: number, view: Point & { scale: number }) {
+  const axis = (values: number[], size: number, offset: number) => {
     const start = Math.min(...values), end = Math.max(...values);
-    const scale = Math.max(1, size - 2 * padding) / Math.max(0.01, end - start);
-    return { scale, project: (value: number) => size / 2 + (value - (start + end) / 2) * scale };
+    const scale = view.scale * Math.max(1, size - 2 * padding) / Math.max(0.01, end - start);
+    return { scale, project: (value: number) => offset + size / 2 + (value - (start + end) / 2) * scale };
   };
-  const x = axis(points.map(p => p.x), w);
-  const z = axis(points.map(p => p.z), h);
+  const x = axis(points.map(p => p.x), w, view.x);
+  const z = axis(points.map(p => p.z), h, view.y);
   return { project: (p: Vector3) => ({ x: x.project(p.x), y: z.project(p.z) }), sx: x.scale, sz: z.scale };
 }
 
 // Chart symbols deliberately overstate radii. Move crowded symbols a little
 // and keep a leader back to the true point. Prefer labels underneath.
-function layout(width: number, height: number) {
-  const taken: Box[] = [];
+function layout(width: number, height: number, controls: boolean) {
+  const taken: Box[] = controls ? [{ x: 72, y: height - 26, w: 144, h: 52 }] : [];
   function score(b: Box) {
     const clipped = Math.max(0, b.w / 2 + 3 - Math.min(b.x, width - b.x)) +
       Math.max(0, b.h / 2 + 3 - Math.min(b.y, height - b.y));
@@ -135,8 +136,8 @@ function Glyph({ body }: { body: Body }) {
 }
 
 export function StarMap({ flight, target, system, sector, select, zoom }: Props) {
-  const root = useRef<HTMLDivElement>(null);
-  const [{ w, h }, resize] = useState({ w: 760, h: 510 });
+  const { root, events, view, zoomBy, reset, canZoomIn, canZoomOut } = useChartView(!sector);
+  const [{ w, h }, resize] = useState({ w: 0, h: 0 });
   const id = useId();
   useEffect(() => {
     const observer = new ResizeObserver(([{ contentRect }]) => {
@@ -158,12 +159,21 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
   const ship = sector ? jump && flight.mode === "jump"
     ? course.from.location.clone().lerp(systemOf(course.target).location, course.elapsed / course.jump)
     : flight.system.location : flight.system === system ? position : undefined;
-  const { project, sx, sz } = projection([...vectors, ...path, ...(ship ? [ship] : [])], w, h,
-    Math.max(compact ? 42 : 65, Math.min(w, h) * (sector ? 0.22 : 0.15)));
-  const { symbol, label, score } = layout(w, h);
+  // Fit only on entry or explicit reset. A new pin or a coasting ship
+  // must not shift the world underneath the player's pointer.
+  const fitPoints = () => [...system.bodies.map(b => b.position), ...path, ...(ship ? [ship.clone()] : []),
+    ...(target.kind === "waypoint" ? [target.position] : [])];
+  const [frame, setFrame] = useState(fitPoints);
+  // The parent dialog opens after mount. Don't accept clicks until its
+  // final dimensions are known, even if the first WebGL frame is slow.
+  if (!w || !h) return <div className="map-measure" ref={root}/>;
+  const { project, sx, sz } = projection(sector ? vectors : frame, w, h,
+    Math.max(compact ? 42 : 65, Math.min(w, h) * (sector ? 0.22 : 0.15)), view);
+  const { symbol, label, score } = layout(w, h, !sector);
   const sun = project(vectors[0]);
-  const markers = bodies.map((body, i) => {
-    const p = project(vectors[i]);
+  const visible = (p: Point) => p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
+  const positions = bodies.map((body, i) => ({ body, p: project(vectors[i]) }));
+  const markers = positions.filter(({ p }) => visible(p)).map(({ body, p }) => {
     const diameter = (compact ? 0.7 : 1) * (sector ? 32 : body.kind === "star" ? 54 :
       body.kind === "station" ? 28 : body.kind === "moon" ? 17 : 18 + Math.sqrt(body.radius) * 3);
     // Set the station badge aside so the docked ship and the last segment
@@ -174,7 +184,7 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
     return { p, body, point, diameter, light };
   });
   const shipPoint = ship && project(ship);
-  const here = shipPoint && symbol(shipPoint, compact ? 20 : 26);
+  const here = shipPoint && visible(shipPoint) && symbol(shipPoint, compact ? 20 : 26);
   const captions = markers.map(m => label(m.point, sector ? compact ? 88 : 120 :
     m.body.name.length * (compact ? 6.7 : 8.5) + 12, sector ? compact ? 33 : 40 : compact ? 17 : 26));
   const shipLabel = here && label(here, compact ? 67 : 84, compact ? 20 : 24);
@@ -184,6 +194,7 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
     : Math.atan2(forward.x * sx, -forward.z * sz) * 180 / Math.PI;
 
   return <div className={"star-map" + (compact ? " sm-small" : "")} ref={root}
+    {...events} data-system={!sector || undefined}
     role="group" aria-label={sector ? "Sector chart" : system.name + " system chart"}
     onClick={e => {
       if (sector || e.target !== e.currentTarget) return;
@@ -193,7 +204,14 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
       select(waypoint(system, new Vector3(center.x + (e.clientX - bounds.left - sun.x) / sx,
         altitude, center.z + (e.clientY - bounds.top - sun.y) / sz)));
     }}
-    onWheel={e => { if (!e.ctrlKey && Math.abs(e.deltaY) > 4) zoom(e.deltaY > 0); }}>
+    onWheel={e => { if (sector && !e.ctrlKey && e.deltaY < -4) zoom(false); }}>
+    {!sector && <div className="sm-controls">
+      <button aria-label="Zoom out" disabled={!canZoomOut} onClick={() => zoomBy(1 / 1.5)}>−</button>
+      <button title="Fit system" aria-label="Fit system" onClick={() => { setFrame(fitPoints()); reset(); }}>
+        {Number(view.scale.toFixed(1))}×
+      </button>
+      <button aria-label="Zoom in" disabled={!canZoomIn} onClick={() => zoomBy(1.5)}>+</button>
+    </div>}
     <svg className="sm-base" aria-hidden="true" width="100%" height="100%">
       <defs>
         <pattern id={id + "sky"} width="420" height="420" patternUnits="userSpaceOnUse">
@@ -207,7 +225,7 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
       </defs>
       <rect width="100%" height="100%" fill={"url(#" + id + "sky)"}/>
       <rect width="100%" height="100%" fill={"url(#" + id + "grid)"}/>
-      {!sector && markers.filter(m => m.body.kind === "planet").map(({ p, body }) => {
+      {!sector && positions.filter(m => m.body.kind === "planet").map(({ p, body }) => {
         const radius = Math.hypot((p.x - sun.x) / sx, (p.y - sun.y) / sz);
         return <ellipse key={body.id} cx={sun.x} cy={sun.y} rx={radius * sx} ry={radius * sz} fill="none"
           stroke="#acdbff" strokeOpacity={target === body ? 0.51 : 0.27} strokeDasharray="3 4"/>;
@@ -240,7 +258,7 @@ export function StarMap({ flight, target, system, sector, select, zoom }: Props)
           rx="5" fill="#0b343c" stroke="#72ece18a"/>
         <text x={shipLabel.x} y={shipLabel.y} dy=".35em" textAnchor="middle">Meridian</text>
       </g>}
-      {!sector && route.length > 1 && shipPoint &&
+      {!sector && route.length > 1 && shipPoint && visible(shipPoint) &&
         <Approach route={route} ship={shipPoint} w={w} h={h} score={score}/>}
     </svg>
     {markers.map(({ point, body, diameter, light }, i) => <button type="button" className="sm-target"

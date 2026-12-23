@@ -55,7 +55,7 @@
   .item-popup { padding: 6px 14px 14px; gap: 7px; }
   .item-popup h2 { font-size: 1.12rem; }
   .item-popup p { font-size: .88rem; }
-  .bridge-view:has(.inventory) .assignment { display: none; }
+  .bridge-view:has(.inventory) .room-name { display: none; }
 }
 @media (max-height: 540px) {
   .inventory { max-height: calc(100dvh - var(--top) - 90px); }

@@ -2,11 +2,16 @@ import { walkResidence } from "./residential";
 import { rooms, type Room } from "./room";
 
 // Shared deck dimensions in metres. Forward is -Z.
-export const desk = { x: 1.79, z: -0.93, width: 1.66, depth: 0.92, angle: 0.24 };
-export const podium = { x: 0, z: -3.36, radius: 0.54, center: 1.47 };
+export const desk = { x: 2.02, z: -2.91, width: 1.66, depth: 0.92, angle: 0.24 };
+export const forwardDesk = (side: number) => ({
+  ...desk, x: side * desk.x, z: side ? desk.z : desk.z - 0.26, angle: -side * desk.angle,
+});
+export const bridgeStart = { x: -1.22, z: rooms.bridge.start };
+export const podium = { x: -4.18, z: -1.18, radius: 0.54, center: 1.47 };
 export const lift = { z: 10, halfDoor: 1.1, halfCabin: 1.64, depth: 3.12 };
-export const office = { x: rooms.bridge.halfWidth, z: rooms.bridge.start, halfDoor: 1.18, halfWidth: 4.2, length: 8.8 };
-export const walkSpeed = 3.7;
+export const office = { x: rooms.bridge.halfWidth, z: 4.15, halfDoor: 1.18, halfWidth: 4.2, length: 8.8 };
+export const commandSeat = { x: 0, z: (rooms.bridge.front + lift.z) / 2 };
+export const walkSpeed = 3.7, runSpeed = 6.65;
 
 type Point = { x: number; z: number };
 export type Solid = Point & { width: number; depth: number; angle?: number };
@@ -14,7 +19,7 @@ export type Solid = Point & { width: number; depth: number; angle?: number };
 export function walkArea(id: Room, solids: Solid[]) {
   const bounds = rooms[id];
   const furniture = id === "bridge" ? [
-    ...[-1, 1].map(side => ({ ...desk, x: side * desk.x, angle: -side * desk.angle })),
+    ...[-1, 0, 1].map(forwardDesk),
     ...solids,
   ] : solids;
   return {
@@ -57,10 +62,10 @@ function avoidFurniture(p: Point, area: ReturnType<typeof walkArea>) {
   }
   if (area.bridge) {
     const radius = podium.radius + 0.28;
-    const r = Math.hypot(p.x, p.z - podium.z);
+    const r = Math.hypot(p.x - podium.x, p.z - podium.z);
     if (!r) p.z = podium.z + radius;
     else if (r < radius) {
-      p.x *= radius / r;
+      p.x = podium.x + (p.x - podium.x) * radius / r;
       p.z = podium.z + (p.z - podium.z) * radius / r;
     }
   }

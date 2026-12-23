@@ -1,4 +1,4 @@
-import { advance, stopFlight, type Input } from "./physics";
+import { advance, type Input } from "./physics";
 import { saveFlight } from "./storage";
 import type { Flight } from "./model";
 
@@ -35,7 +35,6 @@ export class Pilot {
     this.held.clear();
     this.taps.clear();
     this.last = 0;
-    if (this.flight.mode === "manual") stopFlight(this.flight);
     saveFlight(this.flight);
   }
 
@@ -59,6 +58,11 @@ export class Pilot {
       saveFlight(this.flight);
       this.saved = time;
     }
+  }
+
+  get coasting() {
+    const { right, up, forward } = this.input();
+    return this.flight.mode === "manual" && this.flight.velocity.lengthSq() > 0 && !right && !up && !forward;
   }
 
   get moving() {

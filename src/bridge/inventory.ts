@@ -1,6 +1,6 @@
 import { blocksCrewRoute } from "./routine";
 import { cabinDoorZ, canPlaceResidential } from "./residential";
-import { inCabin, inOffice, lift, office, podium, type Solid } from "./locations";
+import { bridgeStart, inCabin, inOffice, lift, office, podium, type Solid } from "./locations";
 import { rooms, roomList, mealNames, type Meal, type ItemKind, type Prop, type Room } from "./room";
 
 const storage = "meridian.inventory";
@@ -8,7 +8,7 @@ type Point = { x: number; z: number };
 export type ObjectInfo = Prop & { used?: boolean };
 type Entry = { prop: ObjectInfo; room: Room | "carried" | "consumed" | "stored" | "replicator"; container?: string; slot?: number };
 export type Inventory = Record<string, Entry>;
-export type Action = "take" | "drop" | "use" | "sit";
+export type Action = "take" | "place" | "drop" | "use" | "sit";
 export const reach = 2.3;
 export const useLabels: Record<ItemKind, string> = {
   tree: "Pick an orange", mug: "Drink tea", plant: "Water", orange: "Eat orange",
@@ -133,6 +133,23 @@ export function placed(items: Inventory, deck: Room, defaults: Prop[]): ObjectIn
     ...Object.values(items).filter(entry => entry.room === deck || (deck === "lounge" && entry.room === "replicator")).map(entry => entry.prop)];
 }
 
+// Only seats with a table in front of them offer a place setting. The
+// tabletop's local frame also works in rooms rotated relative to the ship.
+export function placeSetting(seat: Prop, objects: ObjectInfo[]) {
+  if (seat.seat === undefined) return;
+  const yaw = seat.seat;
+  return objects.flatMap(table => (table.settings ?? []).map(offset => {
+    const c = Math.cos(table.angle ?? 0), s = Math.sin(table.angle ?? 0);
+    return { x: table.x + offset.x * c + offset.z * s, y: table.y + table.height / 2,
+      z: table.z + offset.z * c - offset.x * s };
+  })).filter(p => {
+    const dx = p.x - seat.x, dz = p.z - seat.z;
+    const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+    return forward > 0 && forward < 1.45 && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < 0.68 &&
+      !objects.some(o => o.item && Math.abs(o.y - o.height / 2 - p.y) < 0.05 && distanceTo(p, o) < 0.23);
+  }).sort((a, b) => Math.hypot(a.x - seat.x, a.z - seat.z) - Math.hypot(b.x - seat.x, b.z - seat.z))[0];
+}
+
 export function distanceTo(p: Point, o: Solid) {
   const c = Math.cos(o.angle ?? 0), s = Math.sin(o.angle ?? 0);
   const dx = p.x - o.x, dz = p.z - o.z;
@@ -168,10 +185,10 @@ export function findDrop(deck: Room, p: Point, yaw: number, item: Prop, occupied
       } else {
         if (Math.abs(x) > bounds.halfWidth - radius - 0.55 || z < bounds.front + radius + 0.53 ||
           z > lift.z - 1.75 - radius) continue;
-        if (deck === "bridge" && (Math.hypot(x, z - podium.z) < radius + podium.radius ||
+        if (deck === "bridge" && (Math.hypot(x - podium.x, z - podium.z) < radius + podium.radius ||
           (x > office.x - radius - 1.25 && Math.abs(z - office.z) < office.halfDoor + radius))) continue;
         if (big && (Math.abs(x) < radius + 0.52 ||
-          deck === "bridge" && Math.hypot(x + 1.62, z - bounds.start) < radius + 0.4)) continue;
+          deck === "bridge" && Math.hypot(x - bridgeStart.x, z - bridgeStart.z) < radius + 0.4)) continue;
       }
       if (big && blocksCrewRoute(deck, x, z, radius)) continue;
       if (occupied.some(o => distanceTo({ x, z }, o) < radius)) continue;

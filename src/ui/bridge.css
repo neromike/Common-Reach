@@ -10,10 +10,9 @@
 .vignette {
   pointer-events: none;
   background:
-    linear-gradient(#020912c9, transparent 19%, transparent 72%, #020712bd),
-    radial-gradient(ellipse 535px 255px at 9% 21%, #010711e6, transparent);
+    linear-gradient(#020912c9, transparent 19%, transparent 72%, #020712bd);
 }
-.walking .topbar, .assignment { text-shadow: 0 1px 6px #02060c; pointer-events: none; }
+.walking .topbar, .room-name { text-shadow: 0 1px 6px #02060c; pointer-events: none; }
 .walking button { pointer-events: auto; }
 .reticle {
   position: absolute;
@@ -27,14 +26,13 @@
   width: 4px;
   pointer-events: none;
 }
-.assignment {
+.room-name {
   position: absolute;
   top: calc(var(--top) + 4vh);
   left: var(--edge);
   width: min(365px, 34vw);
 }
-canvas.close-up + div .assignment,
-.bridge-view:has(.target-aftLeft:not([hidden])) .assignment { display: none; }
+canvas.close-up + div .room-name { display: none; }
 canvas.close-up + div .vignette { background: linear-gradient(#020912bd, transparent 16%, transparent 78%, #02071291); }
 .beacon {
   width: 8px;
@@ -43,33 +41,29 @@ canvas.close-up + div .vignette { background: linear-gradient(#020912bd, transpa
   transform: rotate(45deg);
   box-shadow: 0 0 10px #ffae6499;
 }
-.assignment h1 {
+.room-name h1 {
   margin: 10px 0 6px;
   font-size: clamp(1.4rem, 2.05vw, 2.25rem);
   letter-spacing: -.035em;
   line-height: 1.1;
 }
-.assignment p { font-size: .98rem; color: #dde6ed; text-wrap: balance; }
-.brief-link { color: var(--amber); font-size: .92rem; text-shadow: inherit; }
-.brief-link .icon { width: 17px; }
 .marker {
   display: flex;
   align-items: center;
   pointer-events: none;
   position: absolute;
-  left: 0;
-  top: 0;
+  left: 50%;
+  top: 50%;
   flex-direction: column;
   gap: 0;
   color: white;
-  transform: translate3d(var(--x), clamp(calc(var(--top) + 80px), var(--y), calc(100dvh - 125px)), 0) translate(-50%, -100%);
+  transform: translate(-50%, calc(-100% - 13px));
   filter: drop-shadow(0 3px 10px #0007);
 }
 .marker span {
   display: flex;
   align-items: center;
   pointer-events: auto;
-  transform: translateX(clamp(50% + 5px - var(--x), 0px, 100vw - var(--x) - 50% - 5px));
   font-size: .9rem;
   line-height: 1.3;
   background: #07141eec;
@@ -93,25 +87,12 @@ canvas.close-up + div .vignette { background: linear-gradient(#020912bd, transpa
 .marker button + button { border-left: var(--border); padding: 0; border-radius: 0 7px 7px 0; }
 .marker button + button .icon { color: #c3d3db; }
 .marker button:hover { background: #ffffff13; }
-.marker.target-computer { flex-direction: column-reverse; margin-top: 65px; }
-.marker.target-computer i::after { top: -5px; }
 .marker .icon { color: var(--mint); width: 18px; height: 18px; }
 .marker i {
   width: 1px;
   height: 24px;
-  background: #befff2c4;
+  background: linear-gradient(#befff2c4, #befff222);
   position: relative;
-}
-.marker i::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  width: 7px;
-  height: 7px;
-  left: -3px;
-  border-radius: 50%;
-  background: #eaffff;
-  box-shadow: 0 0 0 4px #71ffea45, 0 0 10px #51ffe8;
 }
 .marker:not(.distant):hover span, .marker:focus-within span { border-color: var(--mint); background: #16313a; }
 kbd {
@@ -124,7 +105,6 @@ kbd {
   font: 400 .79rem var(--mono);
   background: #02091270;
 }
-.marker:not(.near) kbd { display: none; }
 .view-tools {
   position: absolute;
   display: flex;
@@ -180,7 +160,7 @@ canvas.riding + div .arriving {
   width: max-content; max-width: 90vw;
   padding: 20px; background: #071723ef; border-bottom: 3px solid var(--mint);
 }
-canvas.riding + div :is(.pocket, .view-tools, .joystick, .assignment) { display: none; }
+canvas.riding + div :is(.pocket, .view-tools, .joystick, .room-name) { display: none; }
 .pocket .examine b { color: inherit; font-weight: inherit; }
 .pocket .examine span { display: inline; color: var(--mint); }
 .pocket .icon { color: var(--mint); }
@@ -220,12 +200,10 @@ canvas.riding + div :is(.pocket, .view-tools, .joystick, .assignment) { display:
   .joystick { display: flex; }
   .view-tools { bottom: calc(79px + env(safe-area-inset-bottom)); }
   .joystick { bottom: calc(74px + env(safe-area-inset-bottom)); }
-  .marker.near kbd { display: none; }
 }
 @media (max-width: 720px) {
-  .assignment { width: min(290px, 83vw); top: calc(var(--top) + 12px); }
-  .assignment h1 { margin: 7px 0 4px; }
-  .assignment p { font-size: .86rem; }
+  .room-name { width: min(290px, 83vw); top: calc(var(--top) + 12px); }
+  .room-name h1 { margin: 7px 0 4px; }
   .marker span { font-size: .79rem; }
   .vignette { background: linear-gradient(#020912ed, #02091270 23%, transparent 45%, transparent 68%, #020712ca); }
 }
@@ -237,9 +215,9 @@ canvas.riding + div :is(.pocket, .view-tools, .joystick, .assignment) { display:
   .view-tools .office-link { bottom: 58px; }
 }
 @media (max-height: 540px) {
-  .assignment { top: var(--top); width: auto; }
-  .assignment p, .assignment .eyebrow { display: none; }
-  .assignment h1 { font-size: 1.1rem; margin: 4px 0 0; }
+  .room-name { top: var(--top); width: auto; }
+  .room-name .eyebrow { display: none; }
+  .room-name h1 { font-size: 1.1rem; margin: 4px 0 0; }
   .marker i { height: 10px; }
   .joystick { width: 80px; height: 80px; }
   .view-tools .office-link {

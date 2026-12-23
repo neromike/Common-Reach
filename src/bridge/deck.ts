@@ -12,7 +12,7 @@ import { lounge } from "./lounge";
 import type { Prop, Room, RoomPlan } from "./room";
 import { buildLift } from "./lift";
 import { desk, lift, walkArea, office } from "./locations";
-import { helmConsole } from "./helm";
+import { helmDisplay } from "./helm";
 import { positions } from "./consoles";
 
 function wallStation(m: Model, aft: T.Group, side: number) {
@@ -24,7 +24,7 @@ function wallStation(m: Model, aft: T.Group, side: number) {
   const display = decal(bay, face.map, 0, 0.07, 0.188, 1.56, 0.975);
   m.box(bay, ivory, 0, -0.65, 0.27, 2.12, 0.136, 0.61, 0.049);
   m.box(bay, graphite, 0, -0.589, 0.285, 1.69, 0.038, 0.49, 0.016);
-  touchPanel(m, bay, -0.568, 0.3, cyan);
+  const pad = touchPanel(m, bay, -0.568, 0.3, cyan);
   m.box(bay, slate, 0, -1, 0.11, 1.8, 0.64, 0.22, 0.043);
   m.strip(bay, light, 0, -0.732, 0.34, 1.73, 0.035, 0.043);
   m.pool(bay, 0, 0.68, 0, -1.545, 0.24, 3.65, 1.62).rotation.x = -Math.PI / 2;
@@ -44,7 +44,7 @@ function wallStation(m: Model, aft: T.Group, side: number) {
     m.box(bay, teal, x, -0.08, 0.096, 1.12, 0.24, 0.028);
     m.strip(bay, light, x + side * 0.36, 1.35, 0.095, 0.061, 2.28, 0.044);
   }
-  return { display, anchor: group(bay, 0, 0.59, 0.21), update: face.update };
+  return { display, pad, update: face.update };
 }
 
 const builders = { workroom, quarters, lounge };
@@ -76,7 +76,7 @@ function bridge(m: Model, aft: T.Group) {
   m.root.add(cabin);
   const starboard = ({ x, z }: { x: number; z: number }) => ({ x: office.x - z, z: office.z + x });
   const seat = commandChair(m);
-  const helm = helmConsole(m);
+  const helm = helmDisplay();
   const bridgeProps: Prop[] = [
     seat,
     { id: "bridge-glass", name: "Forward viewport", description: "The armoured glass is a stack of clear ceramic layers. You can sight along the bow from here.",
@@ -91,18 +91,22 @@ function bridge(m: Model, aft: T.Group) {
   cradle.rotation.y = -desk.angle;
   m.box(cradle, cream, 0.894, 0.849, 0, 0.37, 0.144, 0.49, 0.04);
   m.box(cradle, graphite, 0.94, 0.921, 0, 0.247, 0.016, 0.379, 0.007);
+  function forward(id: "port" | "starboard", side: number) {
+    const face = instrument(id);
+    return { ...consoleDesk(m, side, face.map), update: face.update };
+  }
   const desks = {
-    port: consoleDesk(m, -1), starboard: consoleDesk(m, 1),
+    port: forward("port", -1), starboard: forward("starboard", 1),
     aftLeft: wallStation(m, aft, -1), aftRight: wallStation(m, aft, 1),
   };
-  const anchors = positions.map(id => ({ id, point: desks[id].anchor, display: desks[id].display }));
+  const anchors = positions.map(id => ({ id, display: desks[id].display, pad: desks[id].pad }));
   return {
-    anchors: [...anchors, helm.anchor], helm: helm.update,
+    anchors: [...anchors, { id: "navigation" as const, ...consoleDesk(m, 0, helm.map) }], helm: helm.update,
     objects: [...bridgeProps, ...(study.objects ?? []).map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
       seat: o.seat === undefined ? undefined : o.seat + cabin.rotation.y,
     }))],
-    solids: [seat, helm.solid, ...boards.solids, ...study.solids.map(o => ({
+    solids: [seat, ...boards.solids, ...study.solids.map(o => ({
       ...o, ...starboard(o), angle: (o.angle ?? 0) + cabin.rotation.y,
     }))],
     spots: [...boards.spots, ...study.spots.map(o => ({ ...o, ...starboard(o) }))],

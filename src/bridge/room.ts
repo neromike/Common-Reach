@@ -4,7 +4,7 @@ import type { Solid } from "./locations";
 
 // Shared between the directory, the lift signs, navigation and the room builders.
 export const rooms = {
-  bridge: { deck: "01", name: "Bridge", sign: "BRIDGE", halfWidth: 8, front: -6.4, start: 4.15 },
+  bridge: { deck: "01", name: "Bridge", sign: "BRIDGE", halfWidth: 8, front: -6.4, start: 0.59 },
   workroom: { deck: "02", name: "Engineering workroom", sign: "ENGINEERING", halfWidth: 6.4, front: -3, start: 6.25 },
   quarters: { deck: "03", name: "Crew quarters", sign: "QUARTERS", halfWidth: 5.4, front: -13.25, start: 7.25 },
   lounge: { deck: "04", name: "Observation lounge", sign: "LOUNGE", halfWidth: 4.8, front: -3.15, start: 4 },
@@ -40,6 +40,7 @@ export interface Prop {
   depth: number;
   angle?: number;
   seat?: number;
+  settings?: { x: number; z: number }[]; // Local offsets on a tabletop.
   storage?: boolean;
   crew?: boolean;
   item?: ItemKind;

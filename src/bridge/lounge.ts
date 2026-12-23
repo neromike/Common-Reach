@@ -241,7 +241,7 @@ export function lounge(m: Model): RoomPlan {
     return { x, y, z, angle: Math.atan2(direction.x, direction.z) };
   }
   function mark(parent: T.Group, id: string, name: string, description: string,
-    center: Triple, size: Triple, traits: Pick<Prop, "seat" | "item" | "action"> = {}) {
+    center: Triple, size: Triple, traits: Pick<Prop, "seat" | "item" | "action" | "settings"> = {}) {
     const [width, height, depth] = size;
     const object: Prop = { id: "lounge-" + id, name, description, ...location(parent, center), width, height, depth, ...traits };
     objects.push(object);
@@ -266,7 +266,7 @@ export function lounge(m: Model): RoomPlan {
   const table = place(m.root, -2.54, -0.68, 1.52, 1.52);
   crewTable(m, table);
   mark(table, "crew-table", "Crew table", "Two places by the glass. Imani likes to watch the edge of the moon cross the rings over breakfast.",
-    [0, 0.422, 0], [1.52, 0.844, 1.52], { action: "meal" });
+    [0, 0.422, 0], [1.52, 0.844, 1.52], { action: "meal", settings: [{ x: 0, z: -0.36 }, { x: 0, z: 0.36 }] });
   mark(table, "flowers", "Citrus blossom vase", "Three stems, cut this morning. Close up, the petals smell faintly of orange peel.",
     [-0.47, 1.102, 0], [0.263, 0.511, 0.181]);
   hang(table, "crew", 0, 2.354, 0, 0.466, 5.5);
@@ -301,7 +301,7 @@ export function lounge(m: Model): RoomPlan {
   const low = place(m.root, 2.459, 0.69, 2.059, 0.861, -halfPi);
   coffeeTable(m, low);
   mark(low, "starboard-table", "Coffee table", "A low oval table. A faint ring in the surface marks where someone left a hot cup.",
-    [0, 0.3, 0], [2.059, 0.6, 0.861]);
+    [0, 0.3, 0], [2.059, 0.6, 0.861], { settings: [{ x: 0.54, z: 0 }, { x: -0.54, z: 0 }] });
   mark(low, "starboard-table-votive", "Table light", "A sealed cell warms the light to the color of a candle flame.",
     [0, 0.724, 0], [0.23, 0.249, 0.23]);
   hang(low, "starboard-window", 0.481, 2.215, -0.456, 0.345, 4.24);

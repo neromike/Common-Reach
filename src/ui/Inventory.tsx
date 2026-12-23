@@ -1,14 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { createBridge, Station } from "../bridge";
 import { useLabels, hotbar, fullMessage, type Action, type ObjectInfo } from "../bridge/inventory";
-import { activities } from "../bridge/room";
+import { activities, mealNames } from "../bridge/room";
 import { applications, places, type Assignments, type Place } from "../bridge/consoles";
 import { useGame } from "./navigation";
 import { Icon } from "./Icon";
 import "./inventory.css";
 
 type Scene = NonNullable<ReturnType<typeof createBridge>>;
-type Selection = Station | ObjectInfo | null;
+export type Selection = Station | (ObjectInfo & { inspectOnly?: boolean }) | null;
 
 function stationInfo(id: Station, assignments: Assignments) {
   if (id in places) {
@@ -33,17 +33,16 @@ function stationInfo(id: Station, assignments: Assignments) {
     fabricator: "A recessed replicator draws from the ship’s supply of ingredients. Choose a serving to make in the chamber.",
     computer: "Meridian’s voice is focused in this suspended core. The light pulses as the ship answers.",
     lift: "The turbolift turns inside its shaft to line up with the selected deck.",
-    directory: "A directory of the four decks served by this turbolift.",
     exit: "The doors are open.", select: "Choose a deck from inside the turbolift.",
   };
   const key = id as keyof typeof descriptions;
-  const names = { ...activities, navigation: "Navigation", lift: "Turbolift", directory: "Directory", computer: "Meridian", exit: "Step out", select: "Choose deck" };
+  const names = { ...activities, navigation: "Navigation", lift: "Turbolift", computer: "Meridian", exit: "Step out", select: "Choose deck" };
   return { name: names[key], description: descriptions[key] };
 }
 
 type Kit = ReturnType<Scene["kit"]>;
 function contents(kit: Kit) {
-  return [...kit.stations, ...kit.nearby.map(o => o.id)].join("/");
+  return [kit.canPlace, ...kit.stations, ...kit.nearby.map(o => o.id)].join("/");
 }
 
 export function Inventory({ scene, selection, select, close, activate, assignments, changed }: {
@@ -57,7 +56,7 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
   const { travel } = useGame();
   const station = typeof selection === "string" ? selection : null;
   const prop = typeof selection === "object" ? selection : null;
-  const container = prop?.storage ? prop.id : undefined;
+  const container = prop?.storage && !prop.inspectOnly ? prop.id : undefined;
   const kit = scene.kit(container);
   const obj = prop ?? (station && stationInfo(station, assignments));
   const carried = kit.carried.some(o => o.id === prop?.id);
@@ -143,10 +142,13 @@ export function Inventory({ scene, selection, select, close, activate, assignmen
       {(reachable || !message) && <p>{obj.description}</p>}
       {reachable ? <div className="item-actions">
         {station && <button className="primary" onClick={() => activate(station)}>Use</button>}
-        {prop?.action && <button className="primary" onClick={() => {
-          if (scene.kit().nearby.some(p => p.id === prop.id)) travel.interact(prop.action!);
-        }}>Use</button>}
+        {prop?.action && <button className="primary" onClick={() => activate(prop.action!)}>Use</button>}
+        {prop?.seat !== undefined && <button onClick={() => choose(prop)}>Sit</button>}
+        {prop?.crew && <button onClick={() => choose(prop)}>Talk</button>}
+        {prop?.storage && <button onClick={() => choose({ ...prop, inspectOnly: false })}>Open</button>}
         {prop?.item && <>
+          {carried && kit.canPlace && prop.item in mealNames &&
+            <button className="primary" onClick={() => act("place")}>Place on table</button>}
           <button className="primary" onClick={() => act(carried ? "drop" : "take")}>
             <Icon name="bag" />{carried ? "Drop" : "Pick up"}
           </button>

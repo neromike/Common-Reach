@@ -56,7 +56,7 @@ export function answerComputer(view: View, input: string, location?: string): Re
   const q = input.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const latest = view.evidence.at(-1)!;
   if (/\b(navigation|helm|pilot|thrusters?|jump drive|star chart|plot a course)\b/.test(q)) {
-    return { text: "Navigation is to port of the captain’s chair. Press N on the bridge to find the console, or sit in the chair. Choose a destination on the star chart or use the manual helm.", station: "directory" };
+    return { text: "Navigation is the middle console in the forward row. Press N on the bridge to find the console, or sit in the chair. Choose a destination on the star chart or use the manual helm.", station: "directory" };
   }
   if (/\b(captain|captains|office|ready room|study)\b/.test(q)) {
     return { text: "The captain’s room is to starboard on Deck 01. From the bridge entrance press B to face the doors and walk forward. The desk opens Command, and the archive holds our research library.", station: "directory" };
@@ -74,7 +74,7 @@ export function answerComputer(view: View, input: string, location?: string): Re
     return { text: "Each of the four consoles can do a different job. Use the settings icon beside its label, or stand nearby and press F to choose a station." };
   }
   if (/\b(controls?|walk|move around|keyboard|shortcuts?|look around)\b/.test(q)) {
-    return { text: "Walk with WASD or the touch pad. Drag or use the arrow keys to look. E opens the closest station, R recenters your view, and C calls me." };
+    return { text: "Walk with WASD or the touch pad. Drag or use the arrow keys to look. Hold Shift to run. Click or press Enter to use a station. E examines an object, R recenters your view, and C calls me." };
   }
   if (/\b(last watch|previous|library|archive|past watches)\b/.test(q)) {
     const last = view.outcome && /\b(library|archive)\b/.test(q) ? view.outcome : view.archive.at(-1);
@@ -128,10 +128,10 @@ export function answerComputer(view: View, input: string, location?: string): Re
     return { text: location ?? "We’re near Kepler Station in the Helion system.", station: "lounge" };
   }
   if (/\b(where are you|find you|call you|orbs?|glow|astrolabe)\b/.test(q)) {
-    return { text: "Look between the desks toward the forward window. When I speak, you’ll see the rings above the pedestal light up. Press C to call me." };
+    return { text: "Look to the left of the Science desk on the port side. When I speak, you’ll see the rings above the pedestal light up. Press C to call me." };
   }
   if (/\b(bridge|tour|show me around|where can i go|what is this place)\b/.test(q)) {
-    return { text: "Our four bridge desks can take you to any station. I’m by the forward window. Press B to face the captain’s room to starboard. Take the turbolift to visit the other decks. M shows you where to find things.", station: "directory" };
+    return { text: "Four configurable workstations flank the helm and lift. My projection is to port of the forward row. Press B to face the captain’s room to starboard. Take the turbolift to visit the other decks. M shows you where to find things.", station: "directory" };
   }
   if (/\b(who am i|my job|my role)\b/.test(q)) {
     return { text: "You’re the officer on watch aboard Meridian. I can bring you the evidence. You decide what to tell Kepler.", station: "briefing" };

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { decal, group, type Model, texture } from "./model";
 import { amber, carpet, ceiling, cream, cyan, graphite, ivory, light, pearl, silver, slate, teal } from "./finishes";
+import { commandSeat } from "./locations";
 import { teaTable, windowSeat } from "./garden";
 import type { Readouts } from "./instruments";
 import type { Prop, RoomPlan } from "./room";
@@ -93,8 +94,8 @@ function chair(m: Model, seat: T.Group, executive: boolean) {
 // The bridge uses the same upholstered seat as the study, on a wider
 // command pedestal with twin control pads and a rank insignia on the back.
 export function commandChair(m: Model): Prop {
-  const seat = group(m.root, 1.63, 0, 5.48);
-  const yaw = 0.194;
+  const seat = group(m.root, commandSeat.x, 0, commandSeat.z);
+  const yaw = 0;
   seat.rotation.y = yaw + Math.PI;
   chair(m, seat, true);
   m.part(seat, graphite, 0, 0.042, 0, new T.CylinderGeometry(0.478, 0.541, 0.084, 48));
@@ -271,8 +272,8 @@ function library(m: Model, wall: T.Group) {
     }
     c.restore();
   });
-  decal(wall, screen, 0, 2.035, 0.319, 2.662, 1.58);
-  return ({ watch, completed }: Readouts) => {
+  const surface = decal(wall, screen, 0, 2.035, 0.319, 2.662, 1.58);
+  const update = ({ watch, completed }: Readouts) => {
     const reports = completed ? watch : watch - 1;
     const c = screen.image.getContext("2d")!;
     c.fillStyle = "#0c2037";
@@ -282,6 +283,7 @@ function library(m: Model, wall: T.Group) {
     c.fillText(reports + (reports === 1 ? " REPORT" : " REPORTS") + " ON FILE", 74, 519);
     screen.needsUpdate = true;
   };
+  return { surface, update };
 }
 
 // A framed print of a distant coast above a shelf of the captain's paper books.
@@ -361,6 +363,9 @@ export function captain(m: Model): RoomPlan {
   objects.push(
     { id: "captain-desk", action: "brief", name: "Command desk", description: "The gold compass on the front matches the one woven into the carpet. The briefing display faces the captain’s chair.",
       x: desk.position.x, y: 0.47, z: desk.position.z, width: 2.77, height: 0.94, depth: 1.09 },
+    { id: "captain-terminal", action: "brief", name: "Briefing display",
+      description: "The command terminal connects to Kepler traffic control. Its display faces the captain’s seat.",
+      x: desk.position.x, y: 1.333, z: desk.position.z + 0.115, width: 1.538, height: 0.638, depth: 0.112 },
     { id: "captain-chair", name: "Captain’s chair", description: "The armrests have worn smooth. From here, the whole room is in view over the briefing display.",
       x: captainSeat.position.x, y: 0.8, z: captainSeat.position.z, width: 0.93, height: 1.6, depth: 1.062, seat: Math.PI },
     { id: "captain-guest", name: "Visitor’s chair", description: "A low swivel chair angled toward the desk. Its padded arms are edged in cream.",
@@ -398,7 +403,7 @@ export function captain(m: Model): RoomPlan {
       width: 1.017 * sofa.scale.x, height: 1.063, depth: 0.94 });
   }
   objects.push(
-    { id: "captain-table", name: "Tea table", description: "The small oval top fits a mug and a book, with very little room to spare.",
+    { id: "captain-table", settings: [{ x: 0, z: 0 }], name: "Tea table", description: "The small oval top fits a mug and a book, with very little room to spare.",
       x: -2.508, y: 0.299, z: -4.142, width: 0.474, height: 0.598, depth: 0.641 },
     { id: "captain-atlas", item: "book", name: "Field atlas", description: "A paper atlas of the Reach. Someone has marked the long return legs in pencil.",
       x: -2.58, y: 0.618, z: -4.102, width: 0.21, height: 0.04, depth: 0.28, angle: halfPi },
@@ -414,8 +419,8 @@ export function captain(m: Model): RoomPlan {
     objects, solids,
     spots: [
       { id: "brief", x: desk.position.x, y: 1.648, z: desk.position.z + 0.172 },
-      { id: "archive", x: corner.position.x - 0.25, y: 2.72, z: corner.position.z + 0.25 },
+      { id: "archive", surface: archive.surface, x: corner.position.x - 0.25, y: 2.72, z: corner.position.z + 0.25 },
     ],
-    update(data) { command(data); archive(data); },
+    update(data) { command(data); archive.update(data); },
   };
 }

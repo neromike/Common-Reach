@@ -172,7 +172,7 @@ export function hallway(m: Model, objects: Prop[]) {
     }
     panel(m, wall, s * (from + landingZ) / 2, landingZ - from);
 
-    // A wider landing keeps the lift directory accessible from the hall.
+    // Leave space for passengers on the landing.
     const corner = group(m.root, s * 3.899, 0, landingZ);
     panel(m, corner, 0, 3.099);
     const flank = group(m.root, s * 5.4, 0, 8.625);

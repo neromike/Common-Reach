@@ -1,7 +1,7 @@
 import * as T from "three";
 import { decal, group, Model, texture } from "./model";
 import { applications, type Assignments, type Place } from "./consoles";
-import { desk } from "./locations";
+import { desk, forwardDesk } from "./locations";
 import { amber, cyan, cream, graphite, pearl, slate, light } from "./finishes";
 
 export interface Readouts {
@@ -177,10 +177,11 @@ export function instrument(place: Place, aft = false) {
   };
 }
 
-export function consoleDesk(m: Model, side: number) {
+export function consoleDesk(m: Model, side: number, map: T.Texture) {
   const accent = side > 0 ? amber : cyan;
-  const unit = group(m.root, side * desk.x, 0, desk.z);
-  unit.rotation.y = -side * desk.angle;
+  const location = forwardDesk(side);
+  const unit = group(m.root, location.x, 0, location.z);
+  unit.rotation.y = location.angle;
   m.pool(unit, 0, 1, 0, 0.014, 0, 3.48, 2.74).rotation.x = -Math.PI / 2;
   m.box(unit, graphite, 0, 0.062, 0, 1.25, 0.124, 0.76, 0.05);
   m.strip(unit, accent, 0, 0.128, 0, 1.135, 0.022, 0.63);
@@ -201,11 +202,10 @@ export function consoleDesk(m: Model, side: number) {
   m.box(screen, pearl, 0, 0, 0, 1.59, 0.541, 0.114, 0.045);
   m.box(screen, graphite, 0, 0, 0.051, 1.564, 0.52, 0.055, 0.026);
   m.strip(screen, accent, 0, 0.247, 0.077, 0.27, 0.007, 0.007);
-  const face = instrument(side > 0 ? "starboard" : "port");
-  const display = decal(screen, face.map, 0, 0, 0.08, 1.49, 0.466);
+  const display = decal(screen, map, 0, 0, 0.08, 1.49, 0.466);
   m.pool(screen, accent, 0.11, 0, 0, 0.088, 2, 0.8);
-  touchPanel(m, unit, 0.945, 0.166, accent);
-  return { display, anchor: group(screen, -side * 0.2, 0.208, 0.08), update: face.update };
+  const pad = touchPanel(m, unit, 0.945, 0.166, accent);
+  return { display, pad };
 }
 
 export function touchPanel(m: Model, unit: T.Group, y: number, z: number, accent: number) {
@@ -240,6 +240,8 @@ export function touchPanel(m: Model, unit: T.Group, y: number, z: number, accent
     c.stroke();
     c.fillText("NAV", 915, 136);
   });
-  decal(unit, keys, 0, y, z, 1.45, 0.36).rotation.x = -Math.PI / 2;
+  const pad = decal(unit, keys, 0, y, z, 1.45, 0.36);
+  pad.rotation.x = -Math.PI / 2;
   m.pool(unit, accent, 0.16, 0, y + 0.01, z, 1.83, 0.55).rotation.x = -Math.PI / 2;
+  return pad;
 }

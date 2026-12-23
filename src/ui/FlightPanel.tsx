@@ -63,6 +63,7 @@ function Chart({ flight: f, change }: { flight: Flight; change(): void }) {
       <Icon name={plotted ? "command" : "navigation"} />
       {plotted ? remote ? "Engage jump drive" : "Engage thrusters" : "Plot course"}
     </button>}
+    {f.mode === "manual" && <button onClick={() => { stopFlight(f); change(); }}>Brake</button>}
     {course ? <button onClick={() => { stopFlight(f); change(); }}>
       {plotted ? "Clear course" : "Abort course"}
     </button> : arrived ? <button onClick={() => { stopFlight(f); change(); }}>
@@ -81,8 +82,8 @@ function Chart({ flight: f, change }: { flight: Flight; change(): void }) {
           <span>{sector ? "+" : "−"}</span>{sector ? system.name + " system" : "Sector"}
         </button>
       </div>
-      <div className="map-space" inert={travelling}>
-        <StarMap flight={f} target={target} system={system} sector={sector} zoom={zoom} select={select}/>
+      <div className="map-space">
+        <StarMap key={sector ? "sector" : system.id} flight={f} target={target} system={system} sector={sector} zoom={zoom} select={select}/>
       </div>
       <div className="chart-fix">
         <span><Icon name="command"/> Meridian · {f.system.name}</span>
@@ -113,7 +114,7 @@ function Chart({ flight: f, change }: { flight: Flight; change(): void }) {
       <div className="plan-bottom">
         <p role="status">{travelling ? (f.mode === "jump" ? "Jump drive engaged" : "Thrusters engaged") :
           plotted ? "Course plotted" : atPin ? "At waypoint" : arrived ? dock ? "Docked" : "In orbit" :
-          sector ? "Zoom in to choose a planet or station." : "Select a body or tap open space to set a waypoint."}</p>
+          sector ? "Zoom in to choose a planet or station." : "Drag to pan. Scroll or pinch to zoom. Tap open space to set a waypoint."}</p>
         {travelling && course && <progress value={course.elapsed} max={course.duration} aria-label="Course progress"/>}
         {controls}
       </div>

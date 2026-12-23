@@ -165,35 +165,62 @@ export interface Input {
   pitch: number; yaw: number; roll: number; boost: boolean;
 }
 
-function manual(flight: Flight, dt: number, input: Input) {
+const idle: Input = { right: 0, up: 0, forward: 0, pitch: 0, yaw: 0, roll: 0, boost: false };
+
+// Sweep the whole step against protected spheres. At boost speed even
+// one frame can carry the bow past the centre of a small station.
+function coast({ position, velocity, system }: Flight, dt: number) {
+  const speedSq = velocity.lengthSq();
+  if (!speedSq) return;
+  let contact: Body | undefined, time = dt;
+  const offset = new Vector3();
+  for (const body of system.bodies) {
+    offset.subVectors(position, body.position);
+    const closing = -offset.dot(velocity);
+    if (closing <= 0) continue;
+    const distanceSq = offset.lengthSq() - clearance(body) ** 2;
+    const discriminant = closing ** 2 - speedSq * distanceSq;
+    if (discriminant <= 0) continue;
+    const entry = Math.max(0, distanceSq / (closing + Math.sqrt(discriminant)));
+    if (entry <= time) {
+      time = entry;
+      contact = body;
+    }
+  }
+  position.addScaledVector(velocity, time);
+  if (!contact) return;
+  const normal = offset.subVectors(position, contact.position).normalize();
+  position.copy(contact.position).addScaledVector(normal, clearance(contact));
+  velocity.projectOnPlane(normal);
+  if (velocity.lengthSq() < 1e-10) velocity.setScalar(0);
+  position.addScaledVector(velocity, dt - time);
+}
+
+function manual(flight: Flight, dt: number, input: Input = idle) {
   if (input.pitch || input.yaw || input.roll || input.forward || input.right || input.up) {
     if (flight.mode !== "manual") stopFlight(flight);
     flight.mode = "manual";
   }
   if (flight.mode !== "manual") return;
-  const { position, attitude, velocity } = flight;
+  const { attitude, velocity } = flight;
   const turn = new Euler(input.pitch * dt, input.yaw * dt, input.roll * dt, "YXZ");
   attitude.multiply(new Quaternion().setFromEuler(turn)).normalize();
-  const body = nearest(flight);
-  const gap = distance(flight, body) - clearance(body);
-  const speed = Math.min(input.boost ? 620 : 112, 4 + gap * 0.86);
-  const thrust = new Vector3(input.right, input.up, -input.forward).clampLength(0, 1)
-    .applyQuaternion(attitude).multiplyScalar(speed);
-  velocity.lerp(thrust, 1 - Math.exp(-dt * 5.5)).clampLength(0, speed);
-  if (velocity.lengthSq() < 0.0001) velocity.setScalar(0);
-  position.addScaledVector(velocity, dt);
-  const normal = position.clone().sub(body.position);
-  if (normal.length() < clearance(body)) {
-    position.copy(body.position).add(normal.setLength(clearance(body)));
-    velocity.projectOnPlane(normal.normalize());
+  // Acceleration is ship-relative, momentum is in the system frame.
+  // Releasing boost or turning the bow cannot slow an existing coast.
+  const thrust = new Vector3(input.right, input.up, -input.forward);
+  if (thrust.lengthSq()) {
+    const limit = Math.max(velocity.length(), input.boost ? 620 : 112);
+    thrust.clampLength(0, 1).applyQuaternion(attitude);
+    velocity.addScaledVector(thrust, dt * (input.boost ? 320 : 68)).clampLength(0, limit);
   }
+  coast(flight, dt);
 }
 
 export function advance(flight: Flight, elapsed: number, input?: Input) {
   // Small bounded substeps keep even boosted motion outside solid bodies.
   for (let time = Math.min(elapsed, 0.5); time > 1e-8;) {
     const dt = Math.min(time, 1 / 60);
-    if (input && flight.mode !== "jump") manual(flight, dt, input);
+    if (flight.mode !== "jump") manual(flight, dt, input);
     if (flight.mode === "jump" || flight.mode === "approach") follow(flight, dt);
     else if (flight.mode === "orbit") orbit(flight, dt);
     time -= dt;

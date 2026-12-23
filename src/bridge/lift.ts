@@ -5,9 +5,8 @@ import { atDoor, inCabin, lift } from "./locations";
 import { graphite, cream, light, pearl, slate, cyan, ivory } from "./finishes";
 import { sign, slidingDoors } from "./doors";
 
-// Repeat the directory beside the doors so every arrival has a landmark.
-function wayfinding(m: Model, aft: T.Group, id: Room) {
-  const accent = { bridge: 0x327175, workroom: 0x1b5676, quarters: 0x595d81, lounge: 0x277675 }[id];
+// Keep the landing trim continuous on either side of the doors.
+function trim(m: Model, aft: T.Group, id: Room) {
   const end = rooms[id].halfWidth;
   for (const side of [-1, 1]) {
     const x = side * (1.4 + end) / 2;
@@ -16,45 +15,11 @@ function wayfinding(m: Model, aft: T.Group, id: Room) {
     for (let i = 0; i < 3; i++) {
       m.box(aft, i === 1 ? ivory : slate, side * (end - 0.12 - i * 0.19), 2.7, 0.23, 0.085, 5.4, 0.12, 0.025);
     }
-    m.box(aft, accent, side * 2.87, 1.92, 0.232, 1.76, 1.52, 0.084, 0.04);
-    m.box(aft, graphite, side * 2.87, 2.79, 0.275, 1.95, 0.14, 0.38, 0.055);
-    m.strip(aft, light, side * 2.87, 2.72, 0.378, 1.68, 0.028, 0.12);
-    m.pool(aft, cyan, 0.26, side * 2.87, 2.7, 0.431, 2.9, 0.32);
   }
-  const number = texture(768, 640, c => {
-    c.textAlign = "center";
-    c.fillStyle = "#fff4d7";
-    c.font = "bold 380px sans-serif";
-    c.fillText(rooms[id].deck, 384, 404);
-    c.font = "bold 46px monospace";
-    c.fillText(rooms[id].sign, 384, 515);
-  });
-  const emblem = decal(aft, number, -2.87, 1.92, 0.28, 1.68, 1.4);
-  emblem.material.alphaTest = 0.4;
-  const diagram = texture(768, 640, c => {
-    c.fillStyle = "#142934";
-    c.fillRect(0, 0, 768, 640);
-    c.fillStyle = "#ffe5b4";
-    c.font = "bold 37px monospace";
-    c.fillText("MERIDIAN   /   LIFT", 67, 96);
-    roomList.forEach((key, i) => {
-      const y = 202 + i * 112;
-      if (id === key) {
-        c.fillStyle = "#245358";
-        c.fillRect(38, y - 59, 692, 87);
-      }
-      c.fillStyle = id === key ? "#a2f1db" : "#eee3cd";
-      c.font = "36px monospace";
-      c.fillText(rooms[key].deck, 68, y);
-      c.font = "bold 40px sans-serif";
-      c.fillText(rooms[key].name, 178, y);
-    });
-  });
-  return decal(aft, diagram, 2.87, 1.92, 0.28, 1.68, 1.4);
 }
 
 export function buildLift(m: Model, aft: T.Group, id: Room) {
-  const board = id === "bridge" ? undefined : wayfinding(m, aft, id);
+  if (id !== "bridge") trim(m, aft, id);
   const w = lift.halfCabin, d = lift.depth;
   for (const s of [-1, 1]) {
     m.box(aft, cream, s * 4.61, 2.7, 0, 7, 5.44, 0.39);
@@ -111,7 +76,7 @@ export function buildLift(m: Model, aft: T.Group, id: Room) {
   let called = false, traveling = false, transit = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   return {
-    buttons, board,
+    buttons,
     call() { called = true; },
     ride(position: T.Vector3) {
       if (!inCabin(position)) return;

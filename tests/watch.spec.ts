@@ -12,9 +12,9 @@ test("walk, look and operate the nearest bridge console", async ({ page }) => {
   const { button } = controls(page);
   await page.goto("./");
   const port = page.locator(".marker.target-port");
-  await expect(port.locator(".waypoint")).toBeVisible({ timeout: 15000 });
-  await expect(port.locator("small")).toHaveText(/\d+\.\d m/);
-  await expect(page.locator(".marker.near")).toHaveCount(0);
+  await expect(button("Nearby objects")).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator(".marker")).toHaveCount(0);
+  await expect(page.getByText("Current assignment")).toHaveCount(0);
   await expect(button("Use Science console")).toBeHidden();
   for (const key of ["2", "f"]) await page.keyboard.press(key);
   await expect(page.getByRole("main")).toBeHidden();
@@ -22,22 +22,26 @@ test("walk, look and operate the nearest bridge console", async ({ page }) => {
   await page.keyboard.press("e");
   await expect(page.getByRole("complementary", { name: "Nearby objects" })).toBeVisible();
   await button("Close details").click();
-  const start = await port.getAttribute("style");
-  await page.keyboard.press("ArrowRight");
-  await expect(port).not.toHaveAttribute("style", start!);
   await page.keyboard.press("m");
   await button("Forward left").click();
   await expect(port.locator(".waypoint")).toBeVisible();
+  await expect(port.locator("small")).toHaveText(/\d+\.\d m/);
+  await expect(page.locator(".marker")).toHaveCount(1);
   await walkTo(page, button("Use Science console"));
   await expect(port).toHaveClass(/\bnear\b/);
   await page.keyboard.press("e");
+  await expect(page.locator(".inventory")).toContainText("Forward left workstation");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(640, 360);
+  await expect(page.locator(".inventory")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Science" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button("Use Science console")).toBeVisible();
   // Recentring the view must leave the officer at the desk.
-  const facing = await port.getAttribute("style");
   await page.keyboard.press("r");
-  await expect(port).not.toHaveAttribute("style", facing!);
+  await expect(port).toHaveCount(0);
+  await page.keyboard.press("m");
+  await button("Forward left").click();
   await expect(button("Use Science console")).toBeVisible();
   await page.keyboard.press("m");
   await button("Forward right").click();
@@ -105,7 +109,7 @@ test.describe("phone bridge", () => {
   test("walk into the lift and use its panel on a narrow screen", async ({ page }) => {
     const { button } = controls(page);
     await page.goto("./");
-    await expect(page.locator(".marker.target-port .waypoint")).toBeVisible({ timeout: 15000 });
+    await expect(button("Nearby objects")).toBeEnabled({ timeout: 15000 });
     await button("Deck directory").tap();
     await button("Turbolift").tap();
     await expect(button("Call lift")).toBeHidden();
@@ -130,7 +134,7 @@ test.describe("phone bridge", () => {
   test("walk with the touch pad, open Science and continue in terminal mode", async ({ page }) => {
     const { button, clock, station } = controls(page);
     await page.goto("./");
-    await expect(page.locator(".marker.target-port .waypoint")).toBeVisible({ timeout: 15000 });
+    await expect(button("Nearby objects")).toBeEnabled({ timeout: 15000 });
     await button("Deck directory").tap();
     await button("Forward left").tap();
     await walkTo(page, button("Use Science console"), true);

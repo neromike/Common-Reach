@@ -69,6 +69,22 @@ test("manual thrust takes over a local approach in both directions of every axis
   }
 });
 
+test("releasing boost, turning and leaving the helm preserve momentum until braking", () => {
+  const ship = newFlight();
+  advance(ship, 0.5, { ...idle, right: 1, boost: true });
+  const v = ship.velocity.clone(), at = ship.position.clone();
+  expect(v.length()).toBeGreaterThan(112);
+  advance(ship, 0.25, idle);
+  advance(ship, 0.25, { ...idle, yaw: 1 });
+  advance(ship, 0.5);
+  expect(ship.velocity).toEqual(v);
+  expect(ship.position.distanceTo(at.add(v))).toBeLessThan(1e-8);
+  advance(ship, 0.1, { ...idle, right: -1 });
+  expect(ship.velocity.length()).toBeLessThan(v.length());
+  stopFlight(ship);
+  expect(ship.velocity.length()).toBe(0);
+});
+
 test("boosted flight follows the bow and stops outside every protected radius", () => {
   for (const body of bodies) {
     const ship = newFlight();
@@ -82,6 +98,17 @@ test("boosted flight follows the bow and stops outside every protected radius", 
     }
     expect(distance(ship, body), body.name).toBeCloseTo(clearance(body), 5);
   }
+});
+
+test("a fast coast hits the near side of a station without reversing through its centre", () => {
+  const ship = newFlight();
+  const station = ship.system.bodies.find(body => body.kind === "station")!;
+  ship.mode = "manual";
+  ship.position.copy(station.position).add(new Vector3(0, 0, clearance(station) + 0.01));
+  ship.velocity.set(0, 0, -620);
+  advance(ship, 0.1);
+  expect(ship.position.z - station.position.z).toBeCloseTo(clearance(station), 6);
+  expect(ship.velocity.length()).toBe(0);
 });
 
 test("capture requires local proximity and cancelling an approach holds position", () => {

@@ -1,11 +1,11 @@
 import * as T from "three";
 import { inCabin, standFromSeat, walkArea } from "./locations";
-import { carry, fullMessage, outputDish, distanceTo, findDrop, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
+import { carry, fullMessage, outputDish, distanceTo, findDrop, placeSetting, placed, saveInventory, transferItem, useItem, withinReach, type Action, type Inventory, type ObjectInfo } from "./inventory";
 import { portable } from "./portable";
 import type { buildRoom } from "./deck";
-import type { Meal, Prop } from "./room";
+import { mealNames, type Meal, type Prop } from "./room";
 
-export type Kit = { carried: ObjectInfo[]; nearby: ObjectInfo[]; stored: ObjectInfo[] };
+export type Kit = { carried: ObjectInfo[]; nearby: ObjectInfo[]; canPlace: boolean; stored: ObjectInfo[] };
 
 function waterGauge(tree: Prop, side: number): Prop {
   const angle = tree.angle ?? 0;
@@ -123,7 +123,7 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       // A reservoir can be read from both sides, but list it only once.
       const unique = new Map(nearby().map(o => [o.id, o]));
       const stored = container ? storedIn(container) : [];
-      return { carried, nearby: [...unique.values()], stored };
+      return { carried, nearby: [...unique.values()], stored, canPlace: !!seated && !!placeSetting(seated.seat, objects) };
     },
     setStorage(id: string, open: boolean) {
       if (open && !nearby().some(p => p.id === id && p.storage)) return;
@@ -136,12 +136,15 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       fillStorage(container);
       return true;
     },
+    inReach(id: string) {
+      return objects.some(o => o.action === id && withinReach(camera.position, o, room.id));
+    },
     pick(ray: T.Ray) {
       const hits = nearby().map(prop => ({ prop, distance: hit(ray, prop) }))
         .filter(o => o.distance !== undefined)
         .sort((a, b) => a.distance! - b.distance!);
       // The dish sits inside the machine’s larger interaction bounds.
-      return hits.find(h => inventory[h.prop.id]?.room === "replicator")?.prop ?? hits[0]?.prop;
+      return hits.find(h => inventory[h.prop.id]?.room === "replicator") ?? hits[0];
     },
     act(id: string, action: Action): string | undefined {
       const carried = inventory[id]?.room === "carried";
@@ -149,13 +152,20 @@ export function objectsOnDeck(room: ReturnType<typeof buildRoom>, inventory: Inv
       if (!o) return "Move closer to the object.";
       if (action === "sit" && o.seat !== undefined) {
         seated = { seat: o, origin: seated?.origin ?? camera.position.clone(), yaw: o.seat };
-        camera.position.set(o.x, 1.17, o.z);
-        camera.rotation.set(o.id === "bridge-chair" ? -0.025 : o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
+        camera.position.set(o.x, o.id === "bridge-chair" ? 1.32 : 1.17, o.z);
+        camera.rotation.set(o.id === "bridge-chair" ? 0.083 : o.id === "captain-chair" || o.id === "quarters-chair" ? 0.08 : -0.13, o.seat, 0);
         return;
       }
       if (!o.item) return;
       let message: string | undefined;
-      if (action === "drop" && carried) {
+      if (action === "place" && carried && o.item in mealNames) {
+        const spot = seated && placeSetting(seated.seat, objects);
+        if (!spot || !seated) return "Sit at a table with a free place.";
+        const prop = { ...o, ...spot, y: spot.y + o.height / 2, angle: seated.yaw };
+        inventory[id] = { prop, room: room.id };
+        camera.lookAt(prop.x, prop.y, prop.z);
+        message = o.name + " is on the table.";
+      } else if (action === "drop" && carried) {
         if (seated || inCabin(camera.position)) return "Stand on the deck outside the lift to drop an item.";
         const spot = findDrop(room.id, camera.position, camera.rotation.y, o,
           [...room.collision.solids, ...objects.filter(p => p.item)]);

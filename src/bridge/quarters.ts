@@ -252,7 +252,7 @@ function desk(m: Model, objects: Prop[]) {
       c.fillRect(527, y, 66, 8);
     }
   });
-  decal(screen, inbox, 0, 0, 0.046, 1, 0.625);
+  const display = decal(screen, inbox, 0, 0, 0.046, 1, 0.625);
   m.box(d, graphite, -0.126, 1.02, -0.27, 0.128, 0.305, 0.09);
   m.box(d, graphite, -0.126, 0.88, -0.24, 0.484, 0.036, 0.26, 0.018);
   m.box(d, marine, -0.066, 0.871, 0.236, 1.26, 0.016, 0.473);
@@ -301,6 +301,7 @@ function desk(m: Model, objects: Prop[]) {
     { id: "quarters-reference", name: "Reference shelf", description: "The jackets are sun-bleached on one edge. These books have spent a long time next to a window.",
       x: 3.61, y: 2.75, z: -1.035, width: 0.627, height: 0.397, depth: 0.263 },
   );
+  return display;
 }
 
 function library(m: Model, objects: Prop[]) {
@@ -502,7 +503,7 @@ function privateCabin(m: Model) {
   ];
   shell(m);
   bed(m);
-  desk(m, objects);
+  const terminal = desk(m, objects);
   library(m, objects);
   const storage = aft(m);
   print(m, m.root, -3.944, 2.36, -1.21, 1.57);
@@ -519,7 +520,7 @@ function privateCabin(m: Model) {
     objects, storage,
     spots: [
       { id: "lights", x: nightstand.x, y: 1.68, z: nightstand.z },
-      { id: "messages", x: 3.31, y: 1.82, z: 0.04 },
+      { id: "messages", surface: terminal, x: 3.31, y: 1.82, z: 0.04 },
       { id: "records", x: 4.57, y: 1.72, z: 4.15 },
     ] satisfies RoomPlan["spots"],
     solids: [

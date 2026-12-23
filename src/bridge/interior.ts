@@ -103,7 +103,7 @@ export function interior(m: Model) {
     c.arc(0, 0, 194, 0, 2 * Math.PI);
     c.stroke();
   });
-  const ring = decal(m.root, scale, 0, 0.012, podium.z, 2.75, 2.75);
+  const ring = decal(m.root, scale, podium.x, 0.012, podium.z, 2.75, 2.75);
   ring.material.alphaTest = 0.45;
   ring.rotation.x = -Math.PI / 2;
 }

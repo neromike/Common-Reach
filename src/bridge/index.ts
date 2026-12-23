@@ -2,9 +2,9 @@ import * as T from "three";
 import { buildRoom } from "./deck";
 import { astrolabe } from "./astrolabe";
 import { Model } from "./model";
-import { activities, rooms, type Room, type Preferences, type Activity } from "./room";
+import { rooms, type Room, type Preferences, type Activity } from "./room";
 import type { Readouts } from "./instruments";
-import { fieldOfView, walk, walkSpeed, lift, podium, office, inOffice, inCabin, atDoor } from "./locations";
+import { fieldOfView, walk, bridgeStart, runSpeed, walkSpeed, lift, podium, office, inOffice, inCabin, atDoor } from "./locations";
 import type { Place } from "./consoles";
 import { createCrew } from "./crew";
 import { cabinDoorZ } from "./residential";
@@ -15,12 +15,12 @@ import { Pilot, type NavView } from "../flight/pilot";
 import type { Flight } from "../flight/model";
 import { createOrbit } from "./orbit";
 
-export type Station = Place | "navigation" | Activity | "computer" | "lift" | "select" | "exit" | "directory";
+export type Station = Place | "navigation" | Activity | "computer" | "lift" | "select" | "exit";
 export type Landmark = Station | "chair" | "cabin" | "wardrobe" | "dresser";
-export type Marker = { id: Station; x: number; y: number; near: boolean; distance: number };
+export type Marker = { id: Station; near: boolean; distance: number };
 
 const clamp = T.MathUtils.clamp;
-const motionKeys = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const motionKeys = new Set(["ShiftLeft", "ShiftRight", "KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 function disposeMeshes(parent: T.Object3D) {
   parent.traverse(obj => {
@@ -31,7 +31,7 @@ function disposeMeshes(parent: T.Object3D) {
   });
 }
 
-export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marker[], captain: boolean, seated: boolean, aimed?: ObjectInfo, inCabinRoom?: boolean) => void,
+export function createBridge(canvas: HTMLCanvasElement, onFrame: (marker: Marker | undefined, captain: boolean, seated: boolean, aimed?: ObjectInfo, inCabinRoom?: boolean) => void,
   onUse: (id: Station | ObjectInfo) => void, initial: Room, inventory: Inventory, onRide: (room: Room, passenger: string) => void, flight: Flight) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) return null;
@@ -75,15 +75,17 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   }
 
   function destinations() {
-    const targets: { id: Station; position: T.Vector3 }[] = [
+    const targets: { id: Station; position: T.Vector3; surfaces?: T.Mesh[] }[] = [
       { id: "lift", position: new T.Vector3(0, 2.22, lift.z - 0.4) },
     ];
-    for (const { id, point } of room.anchors) {
-      targets.push({ id, position: point.getWorldPosition(new T.Vector3()) });
+    for (const { id, display, pad } of room.anchors) {
+      targets.push({ id, position: display.getWorldPosition(new T.Vector3()), surfaces: [display, pad] });
     }
-    for (const { id, x, y, z } of room.plan.spots) targets.push({ id, position: new T.Vector3(x, y, z) });
-    if (room.elevator.board) targets.push({ id: "directory", position: new T.Vector3(-2.87, 2.29, lift.z - 0.28) });
-    if (room.id === "bridge") targets.push({ id: "computer", position: new T.Vector3(0, 0.8, podium.z) });
+    for (const { id, x, y, z, surface } of room.plan.spots) {
+      const position = surface ? surface.getWorldPosition(new T.Vector3()) : new T.Vector3(x, y - 0.25, z);
+      targets.push({ id, position, surfaces: surface && [surface] });
+    }
+    if (room.id === "bridge") targets.push({ id: "computer", position: new T.Vector3(podium.x, podium.center, podium.z) });
     return targets;
   }
   let targets = destinations();
@@ -113,7 +115,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     targets = destinations();
     room.plan.update?.(readouts);
     applySettings();
-    onFrame([], false, false);
+    onFrame(undefined, false, false);
     requestFrame();
   }
 
@@ -123,86 +125,63 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     if (id === "select" || id === "exit") return inCabin(p);
     if (inCabin(p)) return false;
     const target = targets.find(t => t.id === id)?.position;
-    return !!target && sameArea(room.id, p, target) && Math.hypot(target.x - p.x, target.z - p.z) <= reach;
+    if (!target || !sameArea(room.id, p, target)) return false;
+    return Math.hypot(target.x - p.x, target.z - p.z) <= reach || objects.inReach(id);
   }
 
-  function markers(): Marker[] {
-    const { elevator } = room;
-    if (elevator.traveling) return [];
-    const output: Marker[] = [];
-    const eye = camera.position;
-    // The whole cabin is the trigger. Keep the destination accessible even
-    // when the rear panel is outside the field of view.
-    if (inCabin(eye)) {
-      if (Math.cos(camera.rotation.y) <= 0.45 || elevator.open < 0.9) return [];
-      return [{ id: "exit", x: canvas.clientWidth / 2, y: canvas.clientHeight * 0.7, near: true, distance: 0 }];
-    }
-    const captionY = (id: Station, y: number) => id === "computer" ? y + 42 : y - 42;
-    const distance = ({ position }: typeof targets[number]) => Math.hypot(position.x - eye.x, position.z - eye.z);
-    for (const target of [...targets].sort((a, b) => distance(a) - distance(b))) {
-      const { id, position } = target;
-      if (!sameArea(room.id, eye, position)) continue;
-      // Leave the two watch boards readable from the bridge entrance.
-      if ((id === "plot" || id === "systems") && (distance(target) > 6.5 || eye.z < position.z)) continue;
-      if ((id === "port" || id === "starboard") && eye.z < position.z) continue;
-      if ((id === "aftLeft" || id === "aftRight") && eye.z > position.z) continue;
-      if (id === "lift" && (atDoor(eye) || elevator.open > 0)) continue;
-      if (id === "directory" && eye.z > position.z) continue;
-      const p = position.clone();
-      if (id === "computer") p.y = T.MathUtils.lerp(podium.center, 0.8, T.MathUtils.smoothstep(distance(target), 1.5, 3));
-      if (id === "aftLeft" || id === "aftRight") {
-        // Keep the controls within reach when standing directly at a screen.
-        p.y = T.MathUtils.lerp(1.82, p.y, T.MathUtils.smoothstep(distance(target), 1.6, 3));
-      }
-      if ((id in activities || id === "port" || id === "starboard") && distance(target) < 3.2) {
-        p.y = T.MathUtils.lerp(eye.y, p.y, T.MathUtils.smoothstep(distance(target), 0.8, 3.2));
-      }
-      p.project(camera);
-      if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) continue;
-      const x = (p.x + 1) * canvas.clientWidth / 2, y = (1 - p.y) * canvas.clientHeight / 2;
-      // Drop the more distant caption where two desks line up in perspective.
-      if (output.some(m => Math.abs(m.x - x) < 191 && Math.abs(captionY(m.id, m.y) - captionY(id, y)) < 52)) continue;
-      output.push({ id, x, y, near: canUse(id), distance: distance(target) });
-    }
-    return output;
-  }
-
-  // Pick just the independent screen surfaces and the volume occupied by the
-  // orrery. This keeps pointer motion independent of the size of the scenery.
+  // Clicks and the centre dot share one ray. Only the nearest visible
+  // station gets a label, and only a reachable target can be activated.
   const ray = new T.Raycaster();
   const orb = new T.Sphere(computer.center.getWorldPosition(new T.Vector3()), 0.46);
   const doors = new T.Box3(new T.Vector3(-lift.halfDoor, 0, lift.z - 0.08),
     new T.Vector3(lift.halfDoor, 2.94, lift.z + 0.08));
-  function pick(e: PointerEvent): Station | ObjectInfo | undefined {
-    ray.setFromCamera(new T.Vector2(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight), camera);
-    const { elevator, anchors } = room;
+  function aimedAt(x = 0, y = 0): Station | ObjectInfo | undefined {
+    if (room.elevator.traveling || conversationView) return;
+    ray.setFromCamera(new T.Vector2(x, y), camera);
     const prop = objects.pick(ray.ray);
-    if (prop || inCabin(camera.position)) return prop;
-    const captain = inOffice(camera.position);
-    if (!captain) {
-      if (elevator.board && canUse("directory") && ray.intersectObject(elevator.board).length) return "directory";
-      for (const { id, display } of anchors) {
-        if (canUse(id) && ray.intersectObject(display).length) return id;
-      }
-      if (canUse("computer") && ray.ray.intersectsSphere(orb)) return "computer";
-      if (elevator.open === 0 && canUse("lift") && ray.ray.intersectsBox(doors)) return "lift";
+    if (inCabin(camera.position)) {
+      if (prop) return prop.prop;
+      if (room.elevator.open >= 0.9 && ray.ray.intersectsBox(doors)) return "exit";
+      return;
     }
-    for (const spot of room.plan.spots) {
-      if (!canUse(spot.id)) continue;
-      if (spot.surface) {
-        if (ray.intersectObject(spot.surface).length) return spot.id;
-      } else if (ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(spot.x, spot.y - 0.25, spot.z), 0.5))) {
-        return spot.id;
+    let nearest = prop?.distance ?? Infinity;
+    let result: Station | ObjectInfo | undefined = prop?.prop;
+    const hit = (id: Station, distance?: number) => {
+      if (distance !== undefined && distance < nearest) {
+        nearest = distance;
+        result = id;
+      }
+    };
+    const point = new T.Vector3();
+    for (const target of targets) {
+      const { id, position, surfaces } = target;
+      if (!sameArea(room.id, camera.position, position)) continue;
+      if (surfaces) {
+        for (const mesh of surfaces) hit(id, ray.intersectObject(mesh, false)[0]?.distance);
+      } else if (id === "lift") {
+        if (!room.elevator.open && !atDoor(camera.position)) {
+          hit(id, ray.ray.intersectBox(doors, point)?.distanceTo(camera.position));
+        }
+      } else if (id === "computer") {
+        hit(id, ray.ray.intersectSphere(orb, point)?.distanceTo(camera.position));
+      } else if (!prop) {
+        hit(id, ray.ray.intersectSphere(new T.Sphere(position, 0.5), point)?.distanceTo(camera.position));
       }
     }
+    return result;
   }
 
-  const reticle = new T.Ray();
-  function aimedAt() {
-    if (room.elevator.traveling || conversationView) return;
-    reticle.origin.copy(camera.position);
-    camera.getWorldDirection(reticle.direction);
-    return objects.pick(reticle);
+  function pick(e: PointerEvent) {
+    const item = aimedAt(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight);
+    return typeof item === "string" && !canUse(item) ? undefined : item;
+  }
+
+  function marker(aimed?: Station | ObjectInfo): Marker | undefined {
+    const id = typeof aimed === "string" ? aimed : aimed?.action;
+    if (!id) return;
+    const target = targets.find(t => t.id === id)?.position;
+    const distance = target ? Math.hypot(target.x - camera.position.x, target.z - camera.position.z) : 0;
+    return { id, near: canUse(id), distance };
   }
 
   function liftKeys() {
@@ -233,8 +212,17 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   function requestFrame() {
     if (active && !pending && !document.hidden) pending = requestAnimationFrame(render);
   }
+  // A directory bearing keeps a low console in view during the approach.
+  // Turning or strafing hands full control back to the player.
+  let bearing: T.Vector3 | undefined;
+  function aimPitch() {
+    if (!bearing) return;
+    const p = camera.position;
+    camera.rotation.x = Math.atan2(bearing.y - p.y, Math.hypot(bearing.x - p.x, bearing.z - p.z));
+  }
   function look(x: number, y: number) {
     atSpawn = false;
+    if (x || y) bearing = undefined;
     camera.rotation.y -= x;
     camera.rotation.x = clamp(camera.rotation.x - y, -1.27, 1.23);
   }
@@ -267,11 +255,14 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       const dt = Math.min(0.15, elapsed);
       look(axis("ArrowRight", "ArrowLeft") * dt * 1.7, axis("ArrowDown", "ArrowUp") * dt * 1.3);
       const motion = new T.Vector2(axis("KeyD", "KeyA"), axis("KeyW", "KeyS")).add(input);
-      motion.clampLength(0, 1).multiplyScalar(dt * walkSpeed);
+      if (motion.x) bearing = undefined;
+      const running = down("ShiftLeft") || down("ShiftRight");
+      motion.clampLength(0, 1).multiplyScalar(dt * (running ? runSpeed : walkSpeed));
       if (motion.lengthSq()) objects.stand();
       const sin = Math.sin(camera.rotation.y), cos = Math.cos(camera.rotation.y);
       if (!objects.seated) walk(camera.position, cos * motion.x - sin * motion.y, -sin * motion.x - cos * motion.y,
         elevator.open, room.collision, room.passage?.open ?? room.plan.residence?.open);
+      if (motion.y) aimPitch();
       taps.clear();
     }
     const imani = crew.update(room.id, Math.max(0, time - boardedAt), reduced.matches, atDoor(camera.position));
@@ -286,14 +277,14 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     if (previous) requestFrame();
     // Leave the upper part of the screen clear at reading distance.
     canvas.classList.toggle("close-up", atDoor(camera.position) ||
-      targets.some(t => t.position.distanceTo(camera.position) < 2.7 &&
-        (t.id !== "navigation" || Math.sin(camera.rotation.y) > 0.7)));
+      targets.some(t => t.position.distanceTo(camera.position) < 2.7));
     room.plan.animate?.(reduced.matches ? 0 : time);
     orbit.update(room.id, camera.position, reduced.matches ? 0 : time, flight);
     renderer.render(scene, camera);
     if (liftState === "arrived" && destination) enter(destination);
     else {
-      onFrame(markers(), inOffice(camera.position), objects.seated, aimedAt(),
+      const aimed = aimedAt();
+      onFrame(marker(aimed), inOffice(camera.position), objects.seated, typeof aimed === "object" ? aimed : undefined,
         room.id === "quarters" && camera.position.z < cabinDoorZ);
       onKitFrame?.();
     }
@@ -311,6 +302,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
   }
 
   function stop() {
+    bearing = undefined;
     pilot.clear();
     held.clear();
     taps.clear();
@@ -333,19 +325,18 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     camera.fov = fieldOfView(camera.aspect);
     const compact = width <= height || width < 680;
     portrait.fov = compact ? 58 : 44;
-    portrait.position.set(compact ? 1.09 : 0.78, 1.63, podium.z + (compact ? 2.49 : 2.07));
-    portrait.lookAt(0, podium.center, podium.z);
+    portrait.position.set(podium.x + (compact ? 1.09 : 0.78), 1.63, podium.z + (compact ? 2.49 : 2.07));
+    portrait.lookAt(podium.x, podium.center, podium.z);
     portrait.setViewOffset(width, height, compact ? 0 : width * 0.21, compact ? height * 0.28 : 0, width, height);
     camera.updateProjectionMatrix();
     if (atSpawn) spawn();
     requestFrame();
   }
   function spawn() {
-    const narrow = room.id === "bridge" && camera.aspect < 1;
-    camera.position.set(narrow ? -1.62 : 0, 1.65, rooms[room.id].start);
-    // On a portrait screen frame the forward desk instead of the empty aisle.
-    const upright = room.id === "bridge" || room.id === "workroom";
-    camera.rotation.set(narrow ? -0.04 : upright ? 0.012 : -0.066, narrow ? -0.091 : 0, 0);
+    const bridge = room.id === "bridge";
+    camera.position.set(bridge ? bridgeStart.x : 0, 1.65, rooms[room.id].start);
+    const yaw = bridge ? (camera.aspect < 1 ? 0.2 : -0.21) : 0;
+    camera.rotation.set(bridge || room.id === "workroom" ? 0.012 : -0.066, yaw, 0);
     atSpawn = true;
   }
   function reset() {
@@ -493,6 +484,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
     act(id: string, action: Action) {
       if (room.elevator.traveling) return;
       atSpawn = false;
+      bearing = undefined;
       const result = objects.act(id, action);
       requestFrame();
       return result;
@@ -518,6 +510,8 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       if (crossHall) point = { x: 0, z: cabinDoorZ };
       const pitch = crossHall || !furniture ? -0.06 : target === "dresser" ? -0.39 : -0.24;
       camera.rotation.set(pitch, Math.atan2(p.x - point.x, p.z - point.z), 0);
+      if (point instanceof T.Vector3) bearing = point;
+      aimPitch();
       requestFrame();
     },
     faceLift() {
@@ -548,7 +542,7 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (markers: Marke
       room.elevator.ride(camera.position);
       camera.rotation.set(0, 0, 0);
       atSpawn = false;
-      onFrame([], false, false);
+      onFrame(undefined, false, false);
       requestFrame();
     },
     stepOut() {

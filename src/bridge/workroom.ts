@@ -156,12 +156,12 @@ function shell(m: Model) {
 // One texture upload per instrument only when the simulation updates.
 // HUD plates have a translucent blue backing and an illuminated cut edge.
 function display(parent: T.Group, x: number, y: number, z: number, width: number, height: number,
-  draw: (c: Context, data: Readouts) => void, tilt = 0): Update {
+  draw: (c: Context, data: Readouts) => void, tilt = 0) {
   const map = texture(768, 384, () => {});
   const plate = decal(parent, map, x, y, z, width, height);
   plate.rotation.x = tilt;
   Object.assign(plate.material, { transparent: true, depthWrite: false });
-  return data => {
+  const update: Update = data => {
     const c = map.image.getContext("2d")!;
     c.save();
     c.clearRect(0, 0, 768, 384);
@@ -186,6 +186,7 @@ function display(parent: T.Group, x: number, y: number, z: number, width: number
     c.restore();
     map.needsUpdate = true;
   };
+  return { surface: plate, update };
 }
 
 function thermal(c: Context, { heat }: Readouts) {
@@ -345,7 +346,7 @@ function circuit(m: Model, s: number): Update {
   face.rotation.y = -s * 0.163;
   m.box(face, graphite, 0, -0.072, -0.135, 1.433, 0.77, 0.106, 0.052);
   m.strip(face, cyan, 0, -0.469, -0.056, 1.291, 0.025, 0.175);
-  const update = display(face, 0, 0, 0.063, 1.591, 0.857, s < 0 ? thermal : power);
+  const { update } = display(face, 0, 0, 0.063, 1.591, 0.857, s < 0 ? thermal : power);
   m.pool(face, cyan, 0.28, 0, -0.456, 0.063, 2, 0.42);
   return data => {
     rails.forEach((rail, i) => {
@@ -383,7 +384,7 @@ function consoleBase(m: Model, x: number, z: number, angle: number) {
   return base;
 }
 
-function manual(m: Model, base: T.Group): Update {
+function manual(m: Model, base: T.Group) {
   m.box(base, slate, 0, 1.021, -0.084, 1.594, 0.071, 0.197, 0.034);
   m.strip(base, cyan, 0, 1.057, -0.084, 1.41, 0.015, 0.047);
   m.pool(base, blue, 0.53, 0, 1.114, -0.084, 2.33, 0.513);
@@ -448,7 +449,7 @@ function scout(m: Model, base: T.Group): Update {
   }, -0.549);
   return data => {
     cradle.material.color.setHex(data.scoutRecovered ? amber : cyan);
-    status(data);
+    status.update(data);
   };
 }
 
@@ -464,16 +465,23 @@ export function workroom(m: Model): RoomPlan {
     const x = side * 2.33, z = side ? 0.832 : 0.368, angle = -side * 0.35;
     const base = consoleBase(m, x, z, angle);
     const id = side === 0 ? "receiver" : side < 0 ? "manual" : "scout";
+    let surface: T.Mesh | undefined;
     if (id === "receiver") {
       const tilt = -0.772;
       m.box(base, graphite, 0, 1.166, 0, 1.398, 0.665, 0.118, 0.047).rotation.x = tilt;
-      updates.push(display(base, 0, 1.213, 0.049, 1.322, 0.598, tracePlot, tilt));
+      const plate = display(base, 0, 1.213, 0.049, 1.322, 0.598, tracePlot, tilt);
+      surface = plate.surface;
+      updates.push(plate.update);
     } else {
       const unit = group(base, -side * 0.087, 0, 0);
-      updates.push(id === "manual" ? manual(m, unit) : scout(m, unit));
+      if (id === "manual") {
+        const plate = manual(m, unit);
+        surface = plate.surface;
+        updates.push(plate.update);
+      } else updates.push(scout(m, unit));
     }
     const center = base.localToWorld(new T.Vector3(-side * 0.256, side ? 1.611 : 1.423, 0.059));
-    spots.push({ id, x: center.x, y: center.y, z: center.z });
+    spots.push({ id, surface, x: center.x, y: center.y, z: center.z });
     solids.push({ x, z, width: 1.94, depth: 1.021, angle });
   }
   const objects: RoomPlan["objects"] = [

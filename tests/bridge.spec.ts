@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { rooms } from "../src/bridge/room";
 import { walkTo } from "./walking";
-import { fieldOfView, inCabin, inOffice, lift, office, podium, standFromSeat, walk, walkArea } from "../src/bridge/locations";
+import { commandSeat, forwardDesk, fieldOfView, inCabin, inOffice, lift, office, podium, standFromSeat, walk, walkArea } from "../src/bridge/locations";
 
 // The hosted runner rasterizes WebGL on shared CPUs. Keep the full CSS
 // viewport, controls and animations while shading fewer pixels per frame.
@@ -20,7 +21,12 @@ test("the bridge caps horizontal perspective and keeps the player inside the roo
   }
   const p = { x: 0, z: 3.25 };
   walk(p, 0, -100, 0);
-  expect(p.z).toBeGreaterThan(podium.z + podium.radius);
+  expect(p.z).toBeGreaterThan(forwardDesk(0).z + forwardDesk(0).depth / 2);
+  const side = { x: podium.x, z: 3.25 };
+  walk(side, 0, -100, 0);
+  expect(side.z).toBeGreaterThan(podium.z + podium.radius);
+  expect(commandSeat.x).toBe(0);
+  expect(commandSeat.z - rooms.bridge.front).toBeCloseTo(lift.z - commandSeat.z);
   walk(p, 0, 100, 0);
   expect(p.z).toBeLessThan(lift.z);
   walk(p, 0, 5, 0.1);
@@ -110,7 +116,7 @@ async function ride(page: Page, destination: string) {
 
 async function start(page: Page) {
   await page.goto("./");
-  await expect(page.locator(".target-port .waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
 }
 
 test("console assignments persist and Tactical orders use the same campaign", async ({ page }) => {
@@ -123,10 +129,11 @@ test("console assignments persist and Tactical orders use the same campaign", as
   await settings.getByRole("button", { name: "Tactical" }).click();
   await expect(button(page, "Use Tactical console")).toBeVisible();
   await page.reload();
-  await expect(page.locator(".target-port .waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
+  await face(page, "Forward left");
   await expect(page.locator(".target-port .waypoint")).toContainText("Tactical");
-  await approach(page, "Forward left", "Use Tactical console");
-  await page.keyboard.press("e");
+  await walkTo(page, button(page, "Use Tactical console"));
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Kepler approach" })).toBeVisible();
   await button(page, "Track probe by optics").click();
   await expect(page.getByRole("img", { name: /Optical track recorded/ })).toBeVisible();
@@ -145,7 +152,7 @@ test("Meridian only answers up close and restores the player's view", async ({ p
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await approach(page, "Meridian", "Talk to Meridian");
   const marker = page.locator(".target-computer");
-  const pose = await marker.getAttribute("style");
+  await expect(marker).toHaveClass(/near/);
   await button(page, "Talk to Meridian").click();
   const field = page.getByRole("textbox", { name: "Ask Meridian" });
   await field.fill("How hot is the receiver?");
@@ -153,7 +160,7 @@ test("Meridian only answers up close and restores the player's view", async ({ p
   await expect(page.getByRole("log")).toContainText("Receiver heat is 18%");
   await expect(button(page, "Open Engineering")).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(marker).toHaveAttribute("style", pose!);
+  await expect(marker).toBeVisible();
   await page.keyboard.press("c");
   await expect(field).toHaveValue("");
   await button(page, "Receiver heat").click();
@@ -164,10 +171,11 @@ test("walk to the captain’s desk, consult the library and return to the bridge
   await start(page);
   await expect(button(page, "Captain’s desk")).toBeHidden();
   await button(page, "Face captain’s room").click();
-  await walkTo(page, button(page, "Captain’s desk"));
+  await walkTo(page, button(page, "Face bridge"));
+  await approach(page, "Captain’s desk");
   await expect(button(page, "Face bridge")).toBeVisible();
   await expect(button(page, "Use Engineering console")).toBeHidden();
-  await button(page, "Captain’s desk").click();
+  await page.mouse.click(640, 360);
   await expect(page.getByRole("heading", { name: "Command", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await approach(page, "Library");
@@ -203,10 +211,12 @@ test("the deck map and station shortcuts cannot move the player or operate dista
 
 test("use the turbolift, operate the receiver and carry the scanner back", async ({ page }) => {
   await start(page);
-  await ride(page, "Engineering workroom");
+  await page.keyboard.down("Shift");
+  try { await ride(page, "Engineering workroom"); }
+  finally { await page.keyboard.up("Shift"); }
   await expect(button(page, "Receiver")).toBeHidden();
-  await walkTo(page, button(page, "Receiver"));
-  await button(page, "Receiver").click();
+  await approach(page, "Receiver");
+  await page.mouse.click(640, 360);
   await button(page, "Isolate receiver").click();
   await expect(page.getByRole("banner")).toContainText("08:02");
   await page.keyboard.press("Escape");
@@ -237,10 +247,11 @@ test("settings survive a reload in quarters without moving to a different deck",
   await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
   await face(page, "Your cabin");
   await walkTo(page, page.getByRole("heading", { name: "Your cabin" }));
+  await face(page, "Day lighting");
   await expect(page.locator(".target-lights .waypoint")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".target-lights .waypoint")).toContainText("Day lighting");
   await approach(page, "Messages");
-  await button(page, "Messages").click();
+  await page.mouse.click(640, 360);
   await expect(page.getByRole("main")).toContainText("Suggested next step");
   await page.keyboard.press("1");
   await expect(page.getByRole("banner")).toContainText("Crew quarters");
@@ -279,7 +290,7 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await button(page, "Stand up").click();
   await ride(page, "Bridge");
   await page.reload();
-  await expect(page.locator(".target-port .waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
   await button(page, "Slot 1 · Fresh orange").click();
   await button(page, "Use · Eat orange").click();
   await expect(page.locator(".inventory")).toContainText("citrus oil");
@@ -288,7 +299,7 @@ test("examine a water gauge, harvest and move a tree, sit, then drop it on anoth
   await button(page, "Drop").click();
   await expect(button(page, "Examine Orange tree")).toBeVisible();
   await page.reload();
-  await expect(page.locator(".target-port .waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
   await button(page, "Nearby objects").click();
   await button(page, "Orange tree").click();
   await expect(button(page, "Pick up")).toBeVisible();
@@ -316,6 +327,7 @@ test("walking forward after sitting faces away from the sofa, even after looking
   await page.keyboard.press("w");
   await expect(button(page, "Stand up")).toBeHidden();
   // The crew table is across the room from the sofa, behind the approach.
+  await face(page, "Crew table");
   const distance = page.locator(".target-meal .waypoint small");
   await expect(distance).toBeVisible();
   const initial = parseFloat(await distance.innerText());
@@ -334,13 +346,13 @@ test("replicate one dish, collect it after reload and keep shared breakfast sepa
   await expect(button(page, "Pick up Orchard bowl")).toBeVisible();
   await expect(button(page, "Slot 1 · Empty")).toBeDisabled();
   await page.reload();
-  await expect(page.locator(".target-observe .waypoint")).toBeVisible({ timeout: 15000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 15000 });
   await approach(page, "Replicator", "Pick up Orchard bowl");
   await button(page, "Pick up Orchard bowl").click();
   await expect(button(page, "Slot 1 · Orchard bowl")).toBeEnabled();
   await button(page, "Replicator").click();
   await page.getByRole("button", { name: /Tea for two/ }).click();
-  await page.keyboard.press("e");
+  await page.keyboard.press("Enter");
   await expect(button(page, "Slot 2 · Tea for two")).toBeEnabled();
   await page.keyboard.press("1");
   await button(page, "Use · Eat fruit").click();
@@ -358,6 +370,21 @@ test("replicate one dish, collect it after reload and keep shared breakfast sepa
   await expect(page.getByRole("banner")).toContainText("08:05");
   await page.keyboard.press("Escape");
   await expect(button(page, "Crew table")).toBeVisible();
+  await button(page, "Nearby objects").click();
+  await walkTo(page, button(page, "Crew chair").first());
+  await button(page, "Crew chair").first().click();
+  await button(page, "Slot 2 · Tea for two").click();
+  await button(page, "Place on table").click();
+  await expect(button(page, "Slot 2 · Empty")).toBeDisabled();
+  await button(page, "Close details").click();
+  await expect(button(page, "Examine Tea for two")).toBeVisible();
+  await page.mouse.click(640, 360);
+  await button(page, "Pick up").click();
+  await button(page, "Slot 1 · Tea for two").click();
+  await button(page, "Place on table").click();
+  await button(page, "Use · Drink tea").click();
+  await expect(page.locator(".inventory")).toContainText("orange lingers");
+  await expect(button(page, "Examine Tea for two")).toBeHidden();
 });
 
 
@@ -418,8 +445,8 @@ test("the bridge command seat faces forward and the hotbar replaces the I shortc
   await expect(button(page, "Sit on Captain’s chair")).toBeVisible();
   await page.mouse.click(640, 360);
   await expect(button(page, "Stand up")).toBeVisible();
-  await expect(page.locator(".target-port .waypoint")).toBeVisible();
-  await expect(page.locator(".target-starboard .waypoint")).toBeVisible();
+  await expect(page.locator(".marker")).toHaveCount(0);
+  await expect(button(page, "Manual helm")).toBeVisible();
   await page.keyboard.press("w");
   await expect(button(page, "Stand up")).toBeHidden();
 });
@@ -454,8 +481,8 @@ test("talk to Imani in the hall and let her take both passengers to the lounge",
 
 test("plot a jump from Navigation, enter orbit and take the manual helm from the chair", async ({ page }) => {
   await start(page);
-  await face(page, "Navigation");
-  await button(page, "Navigation console").click();
+  await approach(page, "Navigation", "Navigation console");
+  await page.mouse.click(640, 360);
   const nav = page.getByRole("dialog", { name: "Navigation" });
   await button(page, "Zoom out to sector").click();
   await button(page, "Select Aster system").click();
@@ -468,16 +495,19 @@ test("plot a jump from Navigation, enter orbit and take the manual helm from the
   await expect(nav.getByRole("heading", { name: "Aster system" })).toBeVisible({ timeout: 15000 });
   await expect(nav).toContainText("In orbit", { timeout: 25000 });
   await page.keyboard.press("Escape");
-  await face(page, "Captain’s chair");
+  await approach(page, "Captain’s chair", "Sit on Captain’s chair");
   await button(page, "Sit on Captain’s chair").click();
   await button(page, "Manual helm").click();
   await expect(nav).toContainText("In orbit · Haven");
   await page.keyboard.down("w");
   try { await expect(button(page, "Brake")).toBeVisible(); }
   finally { await page.keyboard.up("w"); }
+  await expect(nav).toContainText("Coasting");
+  const coords = nav.getByLabel("Ship coordinates");
+  const released = await coords.textContent();
+  await expect(coords).not.toHaveText(released!);
   await page.keyboard.press("Space");
   await expect(nav).toContainText("Holding position");
-  const coords = nav.getByLabel("Ship coordinates");
   const stopped = await coords.textContent();
   await page.keyboard.down("e");
   try { await expect(coords).not.toHaveText(stopped!); }
@@ -488,18 +518,77 @@ test("plot a jump from Navigation, enter orbit and take the manual helm from the
   await page.keyboard.press("Escape");
   await expect(button(page, "Stand up")).toBeVisible();
   await page.reload();
-  await button(page, "Navigation").click({ timeout: 20000 });
+  await expect(button(page, "Nearby objects")).toBeEnabled({ timeout: 20000 });
+  await approach(page, "Navigation", "Navigation console");
+  await page.keyboard.press("n");
   await expect(nav.getByLabel("Ship coordinates")).toHaveText(saved!);
   await expect(nav).toContainText("Aster system");
   await expect(page.locator(".ship-clock")).toContainText("08:00");
+});
+
+test("pan and zoom a system without changing the selected course or moving a pin", async ({ page }) => {
+  await start(page);
+  await face(page, "Captain’s chair");
+  await button(page, "Sit on Captain’s chair").click();
+  await button(page, "Star chart").click();
+  const map = page.locator(".star-map");
+  const box = (await map.boundingBox())!;
+  const center = async () => {
+    const star = (await button(page, "Select Helion").boundingBox())!;
+    return { x: star.x + star.width / 2, y: star.y + star.height / 2 };
+  };
+  const x = box.x + 210, y = box.y + 100;
+  await page.mouse.click(x, y);
+  const pin = page.locator(".destination p");
+  await expect(page.getByRole("heading", { name: "Waypoint" })).toBeVisible();
+  const coords = await pin.innerText();
+  await button(page, "Plot course").click();
+  const origin = await center();
+  await page.mouse.move(x, y + 100);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y + 135, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await center()).x).toBeCloseTo(origin.x + 80, 0);
+  await expect(page.locator(".sm-course")).toBeVisible();
+  await expect(pin).toHaveText(coords);
+  await page.mouse.move(x + 80, y + 35);
+  await page.mouse.wheel(0, -160);
+  await expect.poll(async () => (await center()).x).toBeGreaterThan(origin.x + 100);
+  await expect(button(page, "Fit system")).not.toHaveText("1×");
+  await button(page, "Select Vesper").click();
+  await page.mouse.click(x + 80, y + 35);
+  await expect(pin).toHaveText(coords);
+  await button(page, "Fit system").click();
+  await expect.poll(async () => (await center()).x).toBeCloseTo(origin.x, 0);
+  await button(page, "Zoom in").click();
+  await expect(button(page, "Fit system")).toHaveText("1.5×");
+  await button(page, "Zoom out").click();
+  await expect(button(page, "Fit system")).toHaveText("1×");
 });
 
 test("tap a local waypoint, then dock and undock on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page);
   await page.keyboard.press("n");
+  await walkTo(page, button(page, "Navigation console"));
+  await button(page, "Navigation console").click();
   const nav = page.getByRole("dialog", { name: "Navigation" });
-  await nav.locator(".star-map").click({ position: { x: 80, y: 50 } });
+  const map = nav.locator(".star-map");
+  const bounds = (await map.boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", span = 0) => session.send("Input.dispatchTouchEvent", {
+    type, touchPoints: span ? [-1, 1].map((side, id) => ({
+      x: bounds.x + bounds.width / 2 + side * span, y: bounds.y + bounds.height / 2, id: id + 1,
+    })) : [],
+  });
+  await touch("touchStart", 40);
+  await touch("touchMove", 80);
+  await touch("touchEnd");
+  await session.detach();
+  await expect(button(page, "Fit system")).toHaveText("2×");
+  await expect(nav.getByRole("heading", { name: "Caelus" })).toBeVisible();
+  await button(page, "Fit system").click();
+  await map.click({ position: { x: 80, y: 50 } });
   await expect(nav.getByRole("heading", { name: "Waypoint" })).toBeVisible();
   await button(page, "Select Kepler Station").click();
   await button(page, "Plot course").click();

@@ -1,3 +1,4 @@
+.map-measure { width: 100%; height: 100%; }
 .star-map {
   isolation: isolate;
   position: relative;
@@ -11,6 +12,31 @@
     radial-gradient(ellipse 70% 50% at 95% 74%, #56467535, transparent),
     linear-gradient(125deg, #050f1b, #0a1b2a 55%, #030e18);
 }
+.star-map[data-system] { touch-action: none; cursor: grab; }
+.star-map[data-system]:active { cursor: grabbing; }
+.sm-controls {
+  display: flex;
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 2;
+  background: #081924ee;
+  border: 1px solid #96cce754;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sm-controls button {
+  border: none;
+  background: transparent;
+  color: var(--mint);
+  font: 1.18rem/1 var(--mono);
+  width: 37px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 0;
+}
+.sm-controls button:nth-child(2) { width: 52px; font-size: .8rem; color: #e1f4ff; border-inline: var(--border); }
+.sm-controls button:hover { background: #284354; }
 .star-map .sm-base {
   position: absolute;
   inset: 0;

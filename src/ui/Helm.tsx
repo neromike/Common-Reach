@@ -80,7 +80,7 @@ export function Helm({ pilot, change }: { pilot: Pilot; change(): void }) {
     </div>}
     <div className="helm-instruments">
       <div>
-        <strong>{f.system.name} · {modes[f.mode]}</strong>
+        <strong>{f.system.name} · {pilot.coasting ? "Coasting" : modes[f.mode]}</strong>
         <output aria-label="Ship coordinates">{f.position.toArray().map((v, i) =>
           <span key={i}>{"XYZ"[i]} {v.toFixed(1)}</span>)} Mm</output>
         <output>{f.velocity.length().toFixed(1)} Mm/s · HDG {heading.toFixed(0)}° · EL {elevation.toFixed(0)}°</output>
