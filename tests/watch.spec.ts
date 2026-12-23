@@ -122,6 +122,9 @@ test.describe("phone bridge", () => {
     await button("Crew quarters").tap();
     await expect(button("Step out")).toBeInViewport({ timeout: 15000 });
     await button("Step out").tap();
+    // Wait for the first frame on the landing before starting a new touch.
+    await expect(button("Nearby objects")).toBeEnabled();
+    await expect(button("Deck directory")).toContainText("Crew quarters");
     await walkTo(page, page.getByRole("heading", { name: "Your cabin" }), true);
     await button("Deck directory").tap();
     const directory = page.getByRole("dialog", { name: "Deck directory" });

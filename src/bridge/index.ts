@@ -267,7 +267,10 @@ export function createBridge(canvas: HTMLCanvasElement, onFrame: (marker: Marker
     }
     const imani = crew.update(room.id, Math.max(0, time - boardedAt), reduced.matches, atDoor(camera.position));
     const local = imani.room === room.id ? imani : undefined;
-    const request = crew.requestedDeck(inCabin(camera.position) && !elevator.traveling && !conversationView);
+    // On arrival, give passengers the full time to step out. Opening the
+    // doors and loading the new deck must not consume that interval.
+    const canChoose = inCabin(camera.position) && !elevator.traveling && elevator.open >= 0.9;
+    const request = crew.requestedDeck(canChoose && !conversationView);
     if (request && request !== room.id && !destination) onRide(request, crew.root.name);
     const slidingCabin = room.plan.residence?.step(camera.position, elapsed, local);
     const liftState = elevator.step(camera.position, elapsed, local?.openLift);
