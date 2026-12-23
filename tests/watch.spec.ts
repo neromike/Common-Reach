@@ -55,8 +55,11 @@ test("compare traces, resume mid-watch, publish and revisit the record", async (
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem("meridian.graphics", "off"));
+  // The simulation worker restores IndexedDB after the document loads.
+  // Wait for the terminal to mount before checking the restored clock.
+  const ready = () => expect(page.getByRole("navigation", { name: "Stations" })).toBeVisible({ timeout: 20000 });
   await page.goto("./");
-  await expect(page.getByRole("navigation", { name: "Stations" })).toBeVisible();
+  await ready();
   await expect(page.getByRole("main")).toContainText("12 m apart");
   await button("Open Science").click();
   await button("Run scan").click();
@@ -77,6 +80,7 @@ test("compare traces, resume mid-watch, publish and revisit the record", async (
   await button("Save now").click();
   await expect(page.getByRole("dialog")).toContainText("Saved on this device");
   await page.reload();
+  await ready();
   await clock("08:04");
   await station("Science");
   await button("Active ranging").click();
